@@ -218,6 +218,7 @@ __marimo__/
 .streamlit/secrets.toml
 
 .env
+Storage/
 storage/gitscribe.db
 __pycache__/
 *.pyc
@@ -225,7 +226,9 @@ __pycache__/
 .pytest_cache/
 *.egg-info/
 Storage/*.db
+Storage/logs/
 .jsonl
 .patch 
 .repomixignore
 repomix.config.json
+
