@@ -1,0 +1,15 @@
+{
+  "commits": [
+    "feat: add submodule",
+    "fix: tweak helper",
+    "feat: add b module"
+  ],
+  "files": [
+    ".gitmodules",
+    "a.py",
+    "b.py",
+    "vendor"
+  ],
+  "has_binary_marker": false,
+  "has_cr": false
+}

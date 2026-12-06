@@ -1,0 +1,14 @@
+{
+  "commits": [
+    "feat: add symlink",
+    "fix: tweak helper",
+    "feat: add b module"
+  ],
+  "files": [
+    "a.py",
+    "b.py",
+    "link.py"
+  ],
+  "has_binary_marker": false,
+  "has_cr": false
+}

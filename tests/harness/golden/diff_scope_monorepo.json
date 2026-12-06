@@ -1,0 +1,10 @@
+{
+  "commits": [
+    "fix: svc_a util"
+  ],
+  "files": [
+    "packages/svc_a/core.py"
+  ],
+  "has_binary_marker": false,
+  "has_cr": false
+}

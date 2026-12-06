@@ -1,0 +1,14 @@
+{
+  "commits": [
+    "feat: add crlf",
+    "fix: tweak helper",
+    "feat: add b module"
+  ],
+  "files": [
+    "a.py",
+    "b.py",
+    "crlf.py"
+  ],
+  "has_binary_marker": false,
+  "has_cr": true
+}

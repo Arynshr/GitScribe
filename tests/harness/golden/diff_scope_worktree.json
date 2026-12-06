@@ -1,0 +1,12 @@
+{
+  "commits": [
+    "fix: tweak helper",
+    "feat: add b module"
+  ],
+  "files": [
+    "a.py",
+    "b.py"
+  ],
+  "has_binary_marker": false,
+  "has_cr": false
+}
