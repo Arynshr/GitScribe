@@ -1,0 +1,11 @@
+{
+  "call_edges": 3,
+  "functions": [
+    "entry",
+    "handle",
+    "handle",
+    "util",
+    "util"
+  ],
+  "resolved": 2
+}

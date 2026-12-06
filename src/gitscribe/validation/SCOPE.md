@@ -2,8 +2,7 @@
 
 ## Objective (the one thing this service is for)
 
-Give every `gitscribe verify` run three language-agnostic guarantees,
-plus one semantic pass that generalizes without new per-language tooling:
+Give every `gitscribe verify` run three language-agnostic guarantees:
 
 1. **No secret ever ships.** Unconditional, every file, every language,
    every mode. (Betterleaks)
@@ -12,10 +11,10 @@ plus one semantic pass that generalizes without new per-language tooling:
 3. **No pattern-matched security bug ships.** One general-purpose,
    multi-language static analyzer - not a different tool per language.
    (Semgrep)
-4. **A semantic/contextual second opinion**, for the class of issue no
-   pattern-matcher catches, that scales to a new language by writing a
-   better prompt, not by integrating a new binary. (the local AI pass,
-   `validation/ai.py`)
+
+An optional semantic pass is available through `gitscribe review --sandboxed`.
+It uses the local model path in `core/analysis/rag.py` and is separate from
+the `verify` gate.
 
 Plus **one** pragmatic, zero-config quality linter for the single most
 common target language today (Ruff, Python). That is the entire default
