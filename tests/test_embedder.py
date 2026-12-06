@@ -1,4 +1,4 @@
-import sys
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -130,8 +130,6 @@ def test_embed_symbols_routes_to_local(monkeypatch):
 
 def test_embed_symbols_defaults_to_local_when_no_config():
     """No `embedding:` block in cfg -> should default to local, not crash."""
-    monkeypatch_target = "embedder.embed_symbols_local"
-    # patch via sys.modules-level attribute to avoid needing monkeypatch fixture here
     original = embedder.embed_symbols_local
     embedder.embed_symbols_local = lambda symbols, model_name: [np.zeros(3)]
     try:
@@ -141,32 +139,41 @@ def test_embed_symbols_defaults_to_local_when_no_config():
         embedder.embed_symbols_local = original
 
 
-# --- _get_local_model caching, with sentence_transformers mocked out ---
+# --- ONNX inference and model caching ---
 
 
 def test_get_local_model_caches_instance(monkeypatch):
-    fake_st_module = MagicMock()
-    fake_instance = MagicMock()
-    fake_st_module.SentenceTransformer.return_value = fake_instance
-    monkeypatch.setitem(sys.modules, "sentence_transformers", fake_st_module)
+    fake_session = MagicMock()
+    fake_ort = SimpleNamespace(
+        InferenceSession=MagicMock(return_value=fake_session),
+        disable_telemetry_events=MagicMock(),
+    )
+    fake_tokenizer = SimpleNamespace(from_file=MagicMock(return_value=MagicMock()))
+    monkeypatch.setitem(__import__("sys").modules, "onnxruntime", fake_ort)
+    monkeypatch.setitem(__import__("sys").modules, "tokenizers", SimpleNamespace(Tokenizer=fake_tokenizer))
+    monkeypatch.setattr(embedder, "_ensure_file", lambda *args: __import__("pathlib").Path("fake"))
     embedder._LOCAL_MODEL_CACHE.clear()
 
-    m1 = embedder._get_local_model("some-model")
-    m2 = embedder._get_local_model("some-model")
+    m1 = embedder._get_local_model(embedder.MODEL_NAME)
+    m2 = embedder._get_local_model(embedder.MODEL_NAME)
 
     assert m1 is m2
-    assert fake_st_module.SentenceTransformer.call_count == 1
+    assert fake_ort.InferenceSession.call_count == 1
+    fake_ort.disable_telemetry_events.assert_called_once()
     embedder._LOCAL_MODEL_CACHE.clear()
 
 
-def test_get_local_model_separate_cache_per_model_name(monkeypatch):
-    fake_st_module = MagicMock()
-    fake_st_module.SentenceTransformer.side_effect = lambda name: MagicMock(name=name)
-    monkeypatch.setitem(sys.modules, "sentence_transformers", fake_st_module)
-    embedder._LOCAL_MODEL_CACHE.clear()
+def test_onnx_embeddings_mean_pool_and_normalize():
+    tokenizer = MagicMock()
+    tokenizer.encode_batch.return_value = [
+        SimpleNamespace(ids=[1, 2], attention_mask=[1, 0], type_ids=[0, 0]),
+        SimpleNamespace(ids=[3, 4], attention_mask=[1, 1], type_ids=[0, 0]),
+    ]
+    session = MagicMock()
+    session.get_inputs.return_value = [SimpleNamespace(name=name) for name in ("input_ids", "attention_mask")]
+    session.run.return_value = [np.array([[[3.0, 4.0], [100.0, 100.0]], [[1.0, 0.0], [1.0, 0.0]]])]
 
-    embedder._get_local_model("model-a")
-    embedder._get_local_model("model-b")
+    vectors = embedder._OnnxModel(session, tokenizer).encode(["one", "two"])
 
-    assert fake_st_module.SentenceTransformer.call_count == 2
-    embedder._LOCAL_MODEL_CACHE.clear()
+    np.testing.assert_allclose(vectors, [[0.6, 0.8], [1.0, 0.0]])
+    assert "token_type_ids" not in session.run.call_args.args[1]
