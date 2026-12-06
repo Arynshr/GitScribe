@@ -13,19 +13,19 @@ dependencies = [
     "langchain>=1.3.14",
     "langchain-core>=1.5.3",
     "langchain-groq>=1.1.3",
-    "numpy>=2.5.2",
     "pathspec>=1.1.1",
     "python-dotenv>=1.2.2",
     "ruff>=0.16.1",
-    "sentence-transformers>=5.7.0",
     "typer>=0.27.1",
     "langgraph>=0.6",
-    "pydantic-ai-slim[openai]>=0.4",  # only validation/ai.py; drop together with that module
     "rich>=15.0.0",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=9.1.1"]
+dev = ["pytest>=9.1.1", "numpy>=2.0"]
+# Without this extra, code search uses structural and lexical retrieval.
+local-embeddings = ["onnxruntime>=1.20", "tokenizers>=0.20", "numpy>=2.0"]
+all = ["gitscribe[local-embeddings]"]
 
 [project.scripts]
 gitscribe = "gitscribe.validation.cli:app"
@@ -34,11 +34,17 @@ gitscribe = "gitscribe.validation.cli:app"
 where = ["src"]
 
 [tool.setuptools.package-data]
-gitscribe = ["hooks/pre-push"]
+gitscribe = ["hooks/*.sh"]
 "gitscribe.core.indexer" = ["schema.sql"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
+markers = [
+    "real_git: uses real git against hermetic fixture repos",
+    "real_scanner: runs a real external scanner (skipped if absent)",
+    "known_defect: documents a confirmed defect; xfail until fixed",
+    "fault_injection: injects failures (timeouts, crashes, malformed output)",
+]
 
 [tool.ruff]
 line-length = 100

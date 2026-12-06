@@ -5,8 +5,8 @@ GitScribe writes PR descriptions and commit messages, builds a searchable graph 
 security-verifies your changes, and previews merge conflicts, all from the terminal, with live progress for
 every long-running step.
 
-- **Local-first.** The code index, embeddings and run history live in SQLite on your machine. Embeddings are
-  computed locally by default. Nothing is sent to an LLM unless you run a command that needs one.
+- **Local-first.** The code index and run history live in SQLite on your machine. Optional ONNX embeddings
+  are computed locally; without that extra, code search uses lexical matching. Nothing is sent to an LLM unless you run a command that needs one.
 - **BYOK.** You supply the LLM provider and key. GitScribe never proxies your traffic and has no server.
 - **Safe by default in git.** Hooks fail open on their own internal errors, so GitScribe can't wedge a push or
   merge because a model was unreachable.
@@ -54,7 +54,7 @@ export API_KEY=<your-llm-provider-key>  # or run `gitscribe init`, which offers 
 gitscribe init
 
 # 4. try the services
-gitscribe index                          # build the code graph + embeddings
+gitscribe index                          # build the code graph (+ ONNX embeddings when installed)
 gitscribe commit --path src/api          # AI commit message for the modified files under src/api
 gitscribe generate                       # PR description for the current branch
 gitscribe verify --working               # security + lint verification of uncommitted work
@@ -75,7 +75,7 @@ gitscribe verify --working               # security + lint verification of uncom
 | `ruff` | `lint`, `review`, `verify` | Installed as a project dependency. |
 | `gh` (GitHub CLI), authenticated | `create-pr` | Run `gh auth login` once. |
 | `semgrep`, `osv-scanner`, `betterleaks` | `verify` | External binaries on `PATH`. A missing scanner is reported as `unavailable`, not silently skipped. See `gitscribe verify --list-scanners`. |
-| `llama-server` ([llama.cpp](https://github.com/ggml-org/llama.cpp)) | the local AI review pass (`--sandboxed`, `--force-agentic`) and the pre-push hook | Optional. GitScribe detects it but never installs it. |
+| `llama-server` ([llama.cpp](https://github.com/ggml-org/llama.cpp)) | `review --sandboxed` | Optional. GitScribe detects it but never installs it. |
 
 ---
 
@@ -88,6 +88,12 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e .
 gitscribe --version
 ```
+
+To enable semantic search, install `pip install -e ".[local-embeddings]"` and run `gitscribe index --force`.
+The first use downloads a checksum-verified, quantized ONNX model (about 23 MB) and tokenizer into
+`~/.cache/gitscribe/embeddings/` (or `GITSCRIBE_HOME/embeddings/`). Without this extra, indexing still builds
+the graph and `query` uses lexical search. Existing indexes should be rebuilt with `--force` after switching
+embedding backends.
 
 The LLM client is provider-agnostic (it uses LangChain's `init_chat_model`), so install the integration package for
 **your** provider, for example `pip install langchain-groq` for the default `groq` provider or
@@ -138,7 +144,7 @@ llm:
   max_tokens: 1000
 
 embedding:
-  provider: local                # local = no API calls, no cost
+  provider: local                # local ONNX if the extra is installed; otherwise lexical search
   model: all-MiniLM-L6-v2
 
 failure_handling:
@@ -182,14 +188,14 @@ ignore_patterns:                 # extra gitignore-style patterns excluded from 
 | `retrieval` | `min_prs`, `max_prs`, `branch_prefix_match` | `3`, `10`, `true` | How many past PRs are retrieved as style/context for PR generation. |
 | `risk_classifier` | `enabled`, `trivial_threshold`, `structural_weight` | `true`, `0.15`, `0.3` | Risk scoring that decides how much work generation does and what hooks warn about. |
 | `failure_handling` | `max_retries`, `retry_backoff_seconds` | `2`, `2` | Retry policy before the template fallback. |
-| `embedding` | `provider`, `model` | `local`, `all-MiniLM-L6-v2` | Embeddings for the code index. Local by default so indexing never costs API calls. |
+| `embedding` | `provider`, `model` | `local`, `all-MiniLM-L6-v2` | Optional local ONNX embeddings. With no model extra, search falls back to lexical matching. |
 | `merge_preview` | `escalate_below_confidence`, `blast_radius_depth`, `worktree_cleanup` | `high`, `2`, `true` | Conflict-resolution behaviour. |
 | `review.lint` / `review.agentic` | `enabled`, `max_context_tokens`, `hops`, ... | enabled, `6000`, `2` | Controls for `gitscribe review`. |
 | `hooks.*` | see example above | | Per-hook behaviour. |
 | `validation` | `enabled`, `fail_closed`, `fail_on`, `block_secrets`, `block_new_vulnerabilities`, `block_pr_generation` | see example | The verification gate. |
 | `validation.deterministic` | `timeout_seconds`, `max_workers`, `semgrep_config`, `betterleaks_live_validation` | | Scanner execution. |
-| `validation.ai` | `enabled`, `base_url`, `model`, `api_key_env`, `max_context_tokens`, `max_output_tokens`, `max_turns` | | The local AI review pass. |
-| `validation.file_rules` | `[{path, mode}]` | `[]` | Per-path review mode (`static`, `agentic`, `both`). |
+| `validation.ai` | `base_url`, `model`, `api_key_env`, `max_context_tokens`, `max_output_tokens` | | Local llama.cpp settings shared by `sandbox` and `review --sandboxed`. |
+| `validation.file_rules` | `[{path, mode}]` | `[]` | Retained for config compatibility; `verify` scans every selected file. |
 | top level | `ignore_patterns` | `[]` | Extra patterns excluded from every diff. |
 
 ### Environment variables
@@ -210,6 +216,10 @@ ignore_patterns:                 # extra gitignore-style patterns excluded from 
 
 Run `gitscribe --help` or `gitscribe <command> --help` for the authoritative option list.
 
+An optional Go front door is available in [`go/`](go/README.md). Build it with
+`cd go && go build -o gitscribe-go ./cmd/gitscribe`; it passes normal commands to the Python CLI and
+offers `doctor`, `daemon`, and `--via-daemon` for non-interactive commands. The Python package remains required.
+
 | Command | What it does | Needs LLM |
 |---|---|---|
 | `init` | Install git hooks and set up your API key | no |
@@ -217,7 +227,7 @@ Run `gitscribe --help` or `gitscribe <command> --help` for the authoritative opt
 | `create-pr` | Generate a description and open the PR with `gh` | yes |
 | `commit-message` | Print a Conventional Commit message for staged or selected changes | yes |
 | `commit` | Commit staged changes or the changes under `--path` | yes (not with `-m`) |
-| `index` | Build or refresh the code graph and embeddings | no |
+| `index` | Build or refresh the code graph and optional ONNX embeddings | no |
 | `query` | Ask a question about the indexed codebase | yes (not with `--raw`/`--json`) |
 | `graph` | Blast-radius and dependency view for a symbol | no |
 | `lint` | List ruff findings; `--fix` and `--format` repair them | no |
@@ -338,11 +348,11 @@ gitscribe graph PaymentService --depth 3 --json
 ```
 
 - The index is a SQLite symbol graph (functions, classes, imports, call/inheritance edges) plus per-symbol
-  embeddings. Python only for now; parsing uses the standard `ast` module.
+  embeddings. Parsing uses the standard Python `ast` module.
 - Rebuilds are **incremental** (content-hash based). Phases: discover, hash, parse, link, embed, finalize.
 - **Scoped runs are safe.** `--path` never treats files outside the scope as deleted, so you can refresh one
   folder without disturbing the rest of the index.
-- `query` retrieves symbols by embedding similarity, expands over the graph, and (unless `--raw`/`--json`) asks the
+- `query` retrieves symbols by ONNX similarity or lexical matching, expands over the graph, and (unless `--raw`/`--json`) asks the
   LLM to answer with citations as `name file:line`.
 - `graph` accepts exact or partial symbol names and lists ambiguous matches instead of guessing.
 
@@ -376,7 +386,7 @@ points you to `gitscribe lint` for details.
 
 The verification gate. It answers: *is this change safe to ship?*
 
-**What runs** (four scanners plus an optional local AI pass):
+**What runs** (four scanners):
 
 | Guarantee | Scanner |
 |---|---|
@@ -384,7 +394,8 @@ The verification gate. It answers: *is this change safe to ship?*
 | No known-vulnerable dependency | OSV-Scanner |
 | No pattern-matched security bug | Semgrep |
 | Code quality (Python) | Ruff |
-| Semantic second opinion | Local AI review (llama.cpp), optional |
+
+For an optional semantic second opinion, run `gitscribe review --sandboxed`.
 
 ```bash
 gitscribe verify                           # committed changes: origin/main...HEAD
@@ -401,8 +412,8 @@ gitscribe verify --sarif out.sarif         # SARIF for GitHub code scanning etc.
 gitscribe verify --debug                   # full evidence in the report
 ```
 
-Other options: `--mode static|agentic|both`, `--force-agentic`, `--sandboxed`, `--pre-push`, `--pre-merge`,
-`--install-hook` / `--uninstall-hook`.
+Other options: `--pre-push`, `--pre-merge`, `--install-hook` / `--uninstall-hook`.
+`--mode`, `--force-agentic`, and `--sandboxed` remain accepted for existing scripts but do not add an AI pass to `verify`.
 
 **The report** shows a verdict banner with the exact reason the gate failed, a severity-by-category grid, the
 top-risk files, findings grouped by file with evidence and a suggested fix, and a **scanner health** table
@@ -453,7 +464,7 @@ gitscribe init --force                     # replace existing hooks (old ones ke
 warning and lets git continue. Only a genuine finding can block, and only if you configured it to. Override any hook
 once with `--no-verify`.
 
-The `pre-push` hook requires `gitscribe` on `PATH` and uses the local sandbox model; see below.
+The `pre-push` hook requires `gitscribe` on `PATH` and runs the deterministic verification gate.
 
 ### Local sandbox model: `sandbox`
 
