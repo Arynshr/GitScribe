@@ -1,0 +1,558 @@
+{
+  "cases": [
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_allowed_paths[.env.example]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_allowed_paths[docs/environment.md]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_allowed_paths[src/a.py]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_assignment_value_removed_key_kept"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_denied_paths[.env]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_denied_paths[a/.env.local]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_denied_paths[c/server.pem]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_denied_paths[keys/id_rsa]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_denied_paths[~/.netrc]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_guard_paths_refuses_private_source"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_hosted_model_call_redacts_before_invoke"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_model_boundary_redacts_chat_messages"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_prepare_payload_refuses_denied_files"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_private_key_block_removed"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_redaction_is_idempotent_and_leaves_normal_code"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_seeded_secrets_are_removed[aws-AKIAIOSFODNN7EXAMPLE]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_seeded_secrets_are_removed[bearer-Bearer dddddddddddddddddddddddddddddddd]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_seeded_secrets_are_removed[github-ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_seeded_secrets_are_removed[groq-style-gsk_cccccccccccccccccccccccccccccccc]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress::test_seeded_secrets_are_removed[openai-style-sk-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_embeddings_optional::test_index_builds_without_embeddings"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_embeddings_optional::test_lexical_search_splits_identifiers"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_embeddings_optional::test_newer_schema_fails_closed"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_embeddings_optional::test_schema_version_is_stamped"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_embeddings_optional::test_search_falls_back_to_lexical"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_git_fixtures::test_diff_scope_and_commits[basic]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_git_fixtures::test_diff_scope_and_commits[binary]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_git_fixtures::test_diff_scope_and_commits[crlf]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_git_fixtures::test_diff_scope_and_commits[detached]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_git_fixtures::test_diff_scope_and_commits[monorepo]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_git_fixtures::test_diff_scope_and_commits[submodule]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_git_fixtures::test_diff_scope_and_commits[symlink]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_git_fixtures::test_diff_scope_and_commits[worktree]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_git_fixtures::test_node_filters_ignored_files"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_git_fixtures::test_non_utf8_content_in_diff"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_git_fixtures::test_non_utf8_path_is_not_quoted"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_git_fixtures::test_paths_scope_uses_separator"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_git_fixtures::test_paths_with_spaces"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_git_fixtures::test_ref_that_looks_like_an_option_is_neutralized"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_git_fixtures::test_staged_and_working_scopes"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_git_fixtures::test_unusable_range_raises_typed_error[empty]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_git_fixtures::test_unusable_range_raises_typed_error[no_origin]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_git_fixtures::test_unusable_range_raises_typed_error[shallow]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_git_fixtures::test_unusable_range_raises_typed_error[shallow_multi]"
+    },
+    {
+      "outcome": "xfail",
+      "reason": "H13: installer refuses instead of chaining into an existing foreign hook (security R5)",
+      "test": "tests.harness.test_hooks_real::test_foreign_hook_is_chained"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hooks_real::test_foreign_hook_is_never_overwritten"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hooks_real::test_hook_forwards_ref_updates_on_stdin"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hooks_real::test_hung_tool_is_time_bounded"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hooks_real::test_infra_exit_code_does_not_block"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hooks_real::test_install_in_worktree_uses_git_hooks_dir"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hooks_real::test_install_is_idempotent"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hooks_real::test_policy_block_still_blocks_push"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hooks_real::test_push_not_blocked_when_tool_missing"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hooks_real::test_push_succeeds_when_tool_succeeds"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hooks_real::test_uninstall_keeps_other_hook_content"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_import_guard::test_no_heavy_package_loaded_at_runtime"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_import_guard::test_no_heavy_package_reachable_statically[gitscribe.cli]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_import_guard::test_no_heavy_package_reachable_statically[gitscribe.validation.cli]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_real::test_crash_mid_index_recovers"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_real::test_empty_repo_indexes_nothing"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_real::test_incremental_touches_only_changed_file"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_real::test_monorepo_symbols_and_edge_resolution"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_real::test_non_utf8_source_file_is_skipped"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_real::test_rename_does_not_reembed_whole_repo"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_real::test_second_run_is_skipped"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_real::test_syntax_error_file_is_skipped"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_llm_faults::test_classification[-bad_output]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_llm_faults::test_classification[Error code: 429 - rate limit exceeded-rate_limit]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_llm_faults::test_classification[ReadTimeout: upstream-timeout]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_llm_faults::test_classification[Request timed out.-timeout]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_llm_faults::test_classification[```json {broken-bad_output]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_llm_faults::test_placeholder_key_is_treated_as_absent"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_llm_faults::test_routing_always_terminates_in_fallback[bad_output-0-retry_fallback_model]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_llm_faults::test_routing_always_terminates_in_fallback[bad_output-5-template_fallback]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_llm_faults::test_routing_always_terminates_in_fallback[none-0-template_fallback]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_llm_faults::test_routing_always_terminates_in_fallback[rate_limit-0-retry_same_model]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_llm_faults::test_routing_always_terminates_in_fallback[rate_limit-2-template_fallback]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_llm_faults::test_routing_always_terminates_in_fallback[timeout-1-retry_same_model]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_packaging::test_all_hook_scripts_are_packaged"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_packaging::test_every_package_data_pattern_matches_files"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_scanner_faults::test_crash_is_reported_not_clean"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_scanner_faults::test_environment_is_scrubbed"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_scanner_faults::test_hang_is_killed_and_raised"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_scanner_faults::test_malformed_or_truncated_output_never_parses_clean[<html>429</html>]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_scanner_faults::test_malformed_or_truncated_output_never_parses_clean[[{\"code\": \"F401\"]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_scanner_faults::test_malformed_or_truncated_output_never_parses_clean[{not json]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_scanner_faults::test_missing_binary_raises"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_scanner_faults::test_oversized_output_is_capped"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_scanner_faults::test_real_ruff_clean_file_has_no_findings"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_scanner_faults::test_real_ruff_finds_unused_import"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_scanner_faults::test_real_ruff_syntax_error_is_a_finding"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_scanner_faults::test_unexpected_exit_codes_raise[-9]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_scanner_faults::test_unexpected_exit_codes_raise[101]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_scanner_faults::test_unexpected_exit_codes_raise[2]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_scanner_faults::test_unexpected_exit_codes_raise[None]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_subprocess_ratchet::test_no_new_direct_subprocess_callers"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_subprocess_ratchet::test_no_shell_true_anywhere"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_subprocess_ratchet::test_ratchet_list_has_no_stale_entries"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_worker_protocol::test_bad_requests_get_errors_and_worker_survives[{\"id\": 1, \"method\": \"ping\"}--32600]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_worker_protocol::test_bad_requests_get_errors_and_worker_survives[{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"nope\"}--32601]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_worker_protocol::test_bad_requests_get_errors_and_worker_survives[{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"run\", \"params\": {\"argv\": \"notalist\"}}--32602]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_worker_protocol::test_bad_requests_get_errors_and_worker_survives[{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"run\", \"params\": {\"argv\": [\"x\"], \"env\": {\"A\": 1}}}--32602]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_worker_protocol::test_bad_requests_get_errors_and_worker_survives[{not json--32700]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_worker_protocol::test_handshake_ping_shutdown"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_worker_protocol::test_protocol_mismatch_fails_closed"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_worker_protocol::test_run_captures_child_process_stdout"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_worker_protocol::test_run_restores_env_and_cwd"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_worker_protocol::test_run_version_via_real_cli"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_worker_protocol::test_stray_prints_do_not_corrupt_protocol"
+    }
+  ],
+  "env": {
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.13.7"
+  },
+  "schema": 1,
+  "summary": {
+    "passed": 108,
+    "xfail": 1
+  }
+}

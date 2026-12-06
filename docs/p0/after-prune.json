@@ -1,0 +1,231 @@
+{
+  "cold_start": {
+    "--help": {
+      "max_ms": 374.6,
+      "median_ms": 269.3,
+      "min_ms": 241.6,
+      "n": 3
+    },
+    "generate --help": {
+      "max_ms": 255.4,
+      "median_ms": 251.3,
+      "min_ms": 238.0,
+      "n": 3
+    },
+    "index --help": {
+      "max_ms": 289.5,
+      "median_ms": 251.5,
+      "min_ms": 249.4,
+      "n": 3
+    },
+    "query --help": {
+      "max_ms": 265.6,
+      "median_ms": 254.5,
+      "min_ms": 248.3,
+      "n": 3
+    },
+    "verify --help": {
+      "max_ms": 270.9,
+      "median_ms": 267.7,
+      "min_ms": 264.3,
+      "n": 3
+    }
+  },
+  "env": {
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.13.7 (main, Aug 18 2025, 19:20:03) [Clang 20.1.4 ]"
+  },
+  "import_cost": {
+    "baseline_interpreter": {
+      "max_ms": 13.1,
+      "median_ms": 12.0,
+      "min_ms": 11.1,
+      "n": 3
+    },
+    "gitscribe.validation.cli": {
+      "max_ms": 204.9,
+      "median_ms": 203.8,
+      "min_ms": 202.3,
+      "n": 3
+    },
+    "langchain": {
+      "max_ms": 12.2,
+      "median_ms": 12.1,
+      "min_ms": 11.3,
+      "n": 3
+    },
+    "langchain_core": {
+      "max_ms": 68.8,
+      "median_ms": 68.6,
+      "min_ms": 67.0,
+      "n": 3
+    },
+    "langchain_groq": {
+      "max_ms": 815.0,
+      "median_ms": 590.4,
+      "min_ms": 568.2,
+      "n": 3
+    },
+    "langgraph": {
+      "max_ms": 13.0,
+      "median_ms": 11.6,
+      "min_ms": 10.4,
+      "n": 3
+    },
+    "numpy": {
+      "max_ms": 117.3,
+      "median_ms": 112.2,
+      "min_ms": 111.1,
+      "n": 3
+    },
+    "onnxruntime": {
+      "max_ms": 172.0,
+      "median_ms": 165.2,
+      "min_ms": 151.4,
+      "n": 3
+    },
+    "pydantic": {
+      "max_ms": 38.3,
+      "median_ms": 37.2,
+      "min_ms": 36.5,
+      "n": 3
+    },
+    "pydantic_ai": {
+      "error": "ModuleNotFoundError: No module named 'pydantic_ai'"
+    },
+    "rich": {
+      "max_ms": 14.6,
+      "median_ms": 14.2,
+      "min_ms": 13.8,
+      "n": 3
+    },
+    "tokenizers": {
+      "max_ms": 34.4,
+      "median_ms": 21.5,
+      "min_ms": 19.4,
+      "n": 3
+    },
+    "typer": {
+      "max_ms": 43.2,
+      "median_ms": 43.0,
+      "min_ms": 42.1,
+      "n": 3
+    },
+    "yaml": {
+      "max_ms": 23.4,
+      "median_ms": 22.7,
+      "min_ms": 21.5,
+      "n": 3
+    }
+  },
+  "install_size": {
+    "count": 67,
+    "top20": [
+      {
+        "bytes": 75707578,
+        "name": "onnxruntime",
+        "version": "1.32.0"
+      },
+      {
+        "bytes": 52765406,
+        "name": "numpy",
+        "version": "2.5.5"
+      },
+      {
+        "bytes": 24992616,
+        "name": "ruff",
+        "version": "0.17.6"
+      },
+      {
+        "bytes": 23957408,
+        "name": "zstandard",
+        "version": "0.26.0"
+      },
+      {
+        "bytes": 11727450,
+        "name": "hf-xet",
+        "version": "1.8.0"
+      },
+      {
+        "bytes": 11699521,
+        "name": "tokenizers",
+        "version": "0.23.3"
+      },
+      {
+        "bytes": 5404861,
+        "name": "pydantic_core",
+        "version": "2.50.5"
+      },
+      {
+        "bytes": 4627214,
+        "name": "langsmith",
+        "version": "0.16.8"
+      },
+      {
+        "bytes": 4621758,
+        "name": "Pygments",
+        "version": "2.21.0"
+      },
+      {
+        "bytes": 3376760,
+        "name": "huggingface_hub",
+        "version": "2.6.0"
+      },
+      {
+        "bytes": 3012447,
+        "name": "PyYAML",
+        "version": "6.0.4"
+      },
+      {
+        "bytes": 2521154,
+        "name": "langchain-core",
+        "version": "1.9.1"
+      },
+      {
+        "bytes": 2158451,
+        "name": "xxhash",
+        "version": "4.1.0"
+      },
+      {
+        "bytes": 1991078,
+        "name": "pydantic",
+        "version": "2.14.4"
+      },
+      {
+        "bytes": 1449751,
+        "name": "pytest",
+        "version": "9.2.0"
+      },
+      {
+        "bytes": 1388418,
+        "name": "protobuf",
+        "version": "7.36.2"
+      },
+      {
+        "bytes": 1245988,
+        "name": "rich",
+        "version": "15.0.0"
+      },
+      {
+        "bytes": 1130316,
+        "name": "filelock",
+        "version": "4.3.3"
+      },
+      {
+        "bytes": 1100628,
+        "name": "langgraph",
+        "version": "1.2.25"
+      },
+      {
+        "bytes": 875497,
+        "name": "uuid_utils",
+        "version": "0.20.0"
+      }
+    ],
+    "total_bytes": 247998168
+  },
+  "peak_rss": {
+    "peak_rss_kb_posix": 72100
+  },
+  "schema": 1
+}

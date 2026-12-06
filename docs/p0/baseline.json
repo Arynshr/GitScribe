@@ -1,0 +1,234 @@
+{
+  "cold_start": {
+    "--help": {
+      "max_ms": 369.3,
+      "median_ms": 300.1,
+      "min_ms": 295.7,
+      "n": 3
+    },
+    "generate --help": {
+      "max_ms": 274.4,
+      "median_ms": 264.0,
+      "min_ms": 229.9,
+      "n": 3
+    },
+    "index --help": {
+      "max_ms": 266.3,
+      "median_ms": 263.9,
+      "min_ms": 248.6,
+      "n": 3
+    },
+    "query --help": {
+      "max_ms": 268.6,
+      "median_ms": 249.6,
+      "min_ms": 249.1,
+      "n": 3
+    },
+    "verify --help": {
+      "max_ms": 275.2,
+      "median_ms": 265.7,
+      "min_ms": 265.6,
+      "n": 3
+    }
+  },
+  "env": {
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.13.7 (main, Aug 18 2025, 19:20:03) [Clang 20.1.4 ]"
+  },
+  "import_cost": {
+    "baseline_interpreter": {
+      "max_ms": 11.3,
+      "median_ms": 10.6,
+      "min_ms": 10.6,
+      "n": 3
+    },
+    "gitscribe.validation.cli": {
+      "max_ms": 236.7,
+      "median_ms": 213.0,
+      "min_ms": 205.5,
+      "n": 3
+    },
+    "langchain": {
+      "max_ms": 11.1,
+      "median_ms": 10.9,
+      "min_ms": 10.5,
+      "n": 3
+    },
+    "langchain_core": {
+      "max_ms": 70.5,
+      "median_ms": 70.1,
+      "min_ms": 69.0,
+      "n": 3
+    },
+    "langchain_groq": {
+      "max_ms": 850.3,
+      "median_ms": 841.7,
+      "min_ms": 727.9,
+      "n": 3
+    },
+    "langgraph": {
+      "max_ms": 25.4,
+      "median_ms": 22.0,
+      "min_ms": 17.1,
+      "n": 3
+    },
+    "numpy": {
+      "max_ms": 146.5,
+      "median_ms": 126.2,
+      "min_ms": 125.5,
+      "n": 3
+    },
+    "onnxruntime": {
+      "max_ms": 146.9,
+      "median_ms": 141.7,
+      "min_ms": 133.0,
+      "n": 3
+    },
+    "pydantic": {
+      "max_ms": 52.4,
+      "median_ms": 44.5,
+      "min_ms": 42.8,
+      "n": 3
+    },
+    "pydantic_ai": {
+      "max_ms": 780.2,
+      "median_ms": 661.4,
+      "min_ms": 579.4,
+      "n": 3
+    },
+    "rich": {
+      "max_ms": 15.5,
+      "median_ms": 14.5,
+      "min_ms": 13.6,
+      "n": 3
+    },
+    "tokenizers": {
+      "max_ms": 20.4,
+      "median_ms": 20.1,
+      "min_ms": 19.6,
+      "n": 3
+    },
+    "typer": {
+      "max_ms": 48.5,
+      "median_ms": 46.4,
+      "min_ms": 41.9,
+      "n": 3
+    },
+    "yaml": {
+      "max_ms": 21.9,
+      "median_ms": 21.5,
+      "min_ms": 20.2,
+      "n": 3
+    }
+  },
+  "install_size": {
+    "count": 77,
+    "top20": [
+      {
+        "bytes": 75707578,
+        "name": "onnxruntime",
+        "version": "1.32.0"
+      },
+      {
+        "bytes": 52765406,
+        "name": "numpy",
+        "version": "2.5.5"
+      },
+      {
+        "bytes": 24992616,
+        "name": "ruff",
+        "version": "0.17.6"
+      },
+      {
+        "bytes": 23957408,
+        "name": "zstandard",
+        "version": "0.26.0"
+      },
+      {
+        "bytes": 12712293,
+        "name": "pydantic-ai-slim",
+        "version": "2.79.0"
+      },
+      {
+        "bytes": 11727450,
+        "name": "hf-xet",
+        "version": "1.8.0"
+      },
+      {
+        "bytes": 11699521,
+        "name": "tokenizers",
+        "version": "0.23.3"
+      },
+      {
+        "bytes": 9990520,
+        "name": "openai",
+        "version": "3.65.0"
+      },
+      {
+        "bytes": 5404861,
+        "name": "pydantic_core",
+        "version": "2.50.5"
+      },
+      {
+        "bytes": 4627214,
+        "name": "langsmith",
+        "version": "0.16.8"
+      },
+      {
+        "bytes": 4621758,
+        "name": "Pygments",
+        "version": "2.21.0"
+      },
+      {
+        "bytes": 3782471,
+        "name": "tiktoken",
+        "version": "0.14.0"
+      },
+      {
+        "bytes": 3376760,
+        "name": "huggingface_hub",
+        "version": "2.6.0"
+      },
+      {
+        "bytes": 3100597,
+        "name": "regex",
+        "version": "2026.12.2"
+      },
+      {
+        "bytes": 3012447,
+        "name": "PyYAML",
+        "version": "6.0.4"
+      },
+      {
+        "bytes": 2521154,
+        "name": "langchain-core",
+        "version": "1.9.1"
+      },
+      {
+        "bytes": 2158451,
+        "name": "xxhash",
+        "version": "4.1.0"
+      },
+      {
+        "bytes": 1991078,
+        "name": "pydantic",
+        "version": "2.14.4"
+      },
+      {
+        "bytes": 1890047,
+        "name": "genai-prices",
+        "version": "0.3.0"
+      },
+      {
+        "bytes": 1449751,
+        "name": "pytest",
+        "version": "9.2.0"
+      }
+    ],
+    "total_bytes": 281827144
+  },
+  "peak_rss": {
+    "peak_rss_kb_posix": 75080
+  },
+  "schema": 1
+}
