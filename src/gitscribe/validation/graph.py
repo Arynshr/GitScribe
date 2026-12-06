@@ -15,8 +15,8 @@ Full execution DAG:
 runs those jobs concurrently, bounded by `deterministic.max_workers` -
 they share no mutable state. `correlate` de-duplicates findings.
 
-The agentic/AI review pass (`validation/ai.py`) is deliberately not wired
-into this graph; it is slated for removal from the codebase.
+The optional local semantic review is provided by `gitscribe review --sandboxed`,
+outside this validation graph.
 
 This reuses the same functions `validation/orchestrator.py` used to own
 directly (run_betterleaks, run_deterministic, aggregate, evaluate) instead
@@ -31,7 +31,6 @@ import logging
 import time
 from typing import Literal
 
-from langgraph.graph import END, StateGraph
 from pydantic import BaseModel, Field
 
 from gitscribe.core.hooks import _validation_cache_key
@@ -338,6 +337,8 @@ def build_validation_graph(cfg: dict, emitter: Emitter | None = None):
     """`cfg` is bound into nodes via `functools.partial`, mirroring
     `core/graph.py::build_graph(cfg)`'s own pattern.
     """
+    from langgraph.graph import END, StateGraph  # lazy: heavy import
+
     g = StateGraph(ValidationState)
 
     g.add_node("resolve", functools.partial(resolve_node, cfg=cfg))

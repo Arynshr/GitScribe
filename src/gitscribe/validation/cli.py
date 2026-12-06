@@ -43,9 +43,6 @@ from gitscribe.validation.models import (
 from gitscribe.validation.orchestrator import (
     validate_change,
 )
-from gitscribe.validation.policy import (
-    sort_findings,
-)
 from gitscribe.validation.resolver import (
     resolve_change,
 )
@@ -267,17 +264,8 @@ def register_verify_command(
             False,
             "--force-agentic",
             help=(
-                "Force the sandboxed AI review pass to run even if "
-                "validation.ai.enabled is false in config.yaml. This only "
-                "overrides that enabled gate - it is never a dependency on "
-                "the deterministic/static path's results, which always "
-                "run independently regardless of this flag. Implies "
-                "--sandboxed: gitscribe verify's AI reviewer only ever "
-                "runs inside the local, loopback-only sandbox - there is "
-                "no cloud/agentic mode here, unlike `gitscribe review "
-                "--sandboxed`. For a permanent/CI setting instead of "
-                "remembering this flag every time, set "
-                "validation.ai.force: true in config.yaml."
+                "Deprecated compatibility flag. `verify` runs deterministic "
+                "scanners only; use `review --sandboxed` for local AI review."
             ),
         ),
         agentic: bool = typer.Option(
@@ -309,23 +297,18 @@ def register_verify_command(
             None,
             "--mode",
             help=(
-                "Override review mode for this run: static, agentic, or "
-                "both. Typically paired with --path to review one file one "
-                "way. Without --mode, per-file mode comes from "
-                "validation.file_rules in config.yaml, defaulting to "
-                "'both' (pre-existing behavior) where unspecified."
+                "Compatibility selector: static, agentic, or both. "
+                "The current `verify` gate runs deterministic scanners "
+                "for all selected files regardless of this value."
             ),
         ),
         sandboxed: bool = typer.Option(
             False,
             "--sandboxed",
             help=(
-                "Required for the agentic pass to actually run. Routes it "
-                "through the isolated, loopback-only local-model sandbox "
-                "(same infra as `gitscribe review --sandboxed`). Any file "
-                "resolved to agentic/both mode is skipped (and recorded as "
-                "an error, failing the gate under fail_closed) if this "
-                "isn't passed."
+                "Compatibility flag for existing hooks. `verify` runs "
+                "deterministic scanners only; use `review --sandboxed` "
+                "for local AI review."
             ),
         ),
         as_json: bool = typer.Option(
@@ -434,16 +417,11 @@ def register_verify_command(
             )
             raise typer.Exit(1)
 
-        if force_agentic and not sandboxed:
-            # See --force-agentic's help text: for `verify` these two are
-            # not independent knobs the way `gitscribe review`'s cloud vs.
-            # local-sandboxed split is. Silently leaving sandboxed False
-            # here just reproduces the "agentic requested but skipped as
-            # an error under fail_closed" failure mode.
-            sandboxed = True
+        if force_agentic:
             typer.echo(
-                "note: --force-agentic implies --sandboxed for `gitscribe "
-                "verify` (see --force-agentic --help)."
+                "note: `verify` runs deterministic scanners only; "
+                "use `review --sandboxed` for local AI review.",
+                err=True,
             )
 
         # Hook-triggered runs (--pre-push/--pre-merge) defer config loading
@@ -451,8 +429,8 @@ def register_verify_command(
         # pre-change ref, not the working tree - see
         # validation.config._read_config_text's docstring for why: the
         # diff under review could itself have edited config.yaml (e.g. to
-        # set validation.enabled: false, or redirect validation.ai's
-        # base_url/api_key_env), and a hook must not trust that edit
+        # set validation.enabled: false or change scanner settings),
+        # and a hook must not trust that edit
         # before a human has reviewed and merged it. An ad hoc
         # `--base/--head` run stays on the working-tree config: a human
         # explicitly chose that range and can already see the file

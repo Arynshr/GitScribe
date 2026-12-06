@@ -1,4 +1,4 @@
-"""gitscribe sandbox — manages the local model used by `validation.ai`
+"""gitscribe sandbox — manages the local model used by sandboxed review
 (`gitscribe verify`'s AI review pass, and `gitscribe review --sandboxed`'s
 local path).
 
@@ -364,7 +364,7 @@ def start_server(
         "--n-gpu-layers",
         "0",
         "--host",
-        "127.0.0.1",  # loopback only, always — see validation/ai.py
+        "127.0.0.1",  # loopback only for sandboxed review
         "--port",
         str(port),
     ]

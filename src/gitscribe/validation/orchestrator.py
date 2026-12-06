@@ -18,8 +18,8 @@ def validate_change(
     """Thin, backward-compatible facade over `validation/graph.py`'s
     execution DAG - kept so existing callers (`validation/cli.py`,
     hooks) don't need to build a `ValidationRequest` themselves. The
-    actual pipeline (mode split, mandatory secret scan, deterministic
-    bundle, conditional AI pass, policy evaluation) lives entirely in
+    actual pipeline (mandatory secret scan, deterministic
+    bundle, policy evaluation) lives entirely in
     graph.py now; this function no longer duplicates it.
 
     `context` is passed straight through as the graph's pre-resolved

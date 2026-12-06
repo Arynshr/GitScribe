@@ -30,9 +30,7 @@ def _read_config_text(path: Path, ref: str | None) -> str:
     The `ref` path matters specifically for hook-triggered runs
     (`gitscribe verify --pre-push`/`--pre-merge`): the change under review
     could itself have edited config.yaml as part of the same diff. Without
-    this, a malicious PR could redirect where validation.ai sends the
-    diff (base_url), swap which env var is sent as its bearer token
-    (api_key_env), change which model is trusted (model), or simply set
+    this, a malicious PR could change scanner settings or set
     `validation.enabled: false` and disable the gate reviewing it -
     entirely by editing the very file that configures its own reviewer.
     Reading config.yaml from the pre-change ref instead closes that: the
@@ -86,7 +84,7 @@ def load_validation_config(path: str | None = None, ref: str | None = None) -> d
     `core.config_schema.ValidationConfig`, part of the same GitScribeConfig
     tree that `core.cli.load_config` validates as a whole. This function is
     a thin adapter over that model - parse the raw section, validate it,
-    hand back a plain dict - so existing consumers (orchestrator.py, ai.py,
+    hand back a plain dict - so existing consumers (orchestrator.py,
     deterministic.py, policy.py, mode.py) are unaffected: they already just
     do cfg.get(...) / cfg["ai"] / cfg["file_rules"] on the result.
 

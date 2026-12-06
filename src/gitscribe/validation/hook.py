@@ -4,6 +4,8 @@ import os
 import stat
 from pathlib import Path
 
+from gitscribe.core import proc
+
 # Version marker embedded as a comment in installed hooks. Bump this
 # whenever PRE_PUSH_HOOK_TEXT/PRE_MERGE_HOOK_TEXT's *content* changes in a
 # way that matters (e.g. the --sandboxed drift fixed previously). Without
@@ -13,7 +15,7 @@ from pathlib import Path
 # installs. With it, _install_hook() can tell "installed, current" apart
 # from "installed, stale" and re-append the corrected command instead of
 # treating the stale hook as done.
-HOOK_VERSION = 2
+HOOK_VERSION = 3
 
 PRE_PUSH_VERIFY_CALL = "gitscribe verify --pre-push --sandboxed"
 PRE_MERGE_VERIFY_CALL = "gitscribe verify --pre-merge --sandboxed"
@@ -25,10 +27,35 @@ def _version_marker(version: int = HOOK_VERSION) -> str:
     return _VERSION_MARKER.format(version=version)
 
 
+# Fail-open guard (hardline 4): the real hook body re-runs itself under a
+# wall-clock bound; infrastructure failures (timeout, killed, not executable,
+# not found) warn and exit 0, only the tool's own non-zero verdicts block.
+# stdin is forwarded via fd 3 (a plain `<&0` on an async command would dup the
+# shell's default /dev/null): `gitscribe verify --pre-push` reads ref updates from it.
+_FAIL_OPEN_GUARD = """if [ -z "${GITSCRIBE_HOOK_INNER:-}" ]; then
+  exec 3<&0
+  GITSCRIBE_HOOK_INNER=1 "$0" "$@" <&3 3<&- &
+  gs_pid=$!
+  exec 3<&-
+  ( sleep "${GITSCRIBE_HOOK_TIMEOUT:-60}" && kill -TERM "$gs_pid" ) >/dev/null 2>&1 &
+  gs_wd=$!
+  wait "$gs_pid"
+  gs_rc=$?
+  kill "$gs_wd" >/dev/null 2>&1 || true
+  case "$gs_rc" in
+    0) exit 0 ;;
+    124|126|127|129|13[0-9]|14[0-9])
+      echo "gitscribe: hook infrastructure error (exit $gs_rc); not blocking" >&2
+      exit 0 ;;
+    *) exit "$gs_rc" ;;
+  esac
+fi"""
+
 PRE_PUSH_HOOK_TEXT = f"""#!/bin/sh
 {_version_marker()}
+{_FAIL_OPEN_GUARD}
 set -eu
-command -v gitscribe >/dev/null 2>&1 || exit 1
+command -v gitscribe >/dev/null 2>&1 || {{ echo "gitscribe: not on PATH; skipping hook" >&2; exit 0; }}
 gitscribe pre-push
 {PRE_PUSH_VERIFY_CALL}
 exit $?
@@ -36,6 +63,7 @@ exit $?
 
 PRE_MERGE_HOOK_TEXT = f"""#!/usr/bin/env bash
 {_version_marker()}
+{_FAIL_OPEN_GUARD}
 set -uo pipefail
 command -v gitscribe >/dev/null 2>&1 || exit 0
 [ -f .git/MERGE_HEAD ] || exit 0
@@ -46,6 +74,19 @@ exit $?
 
 # Backward-compat alias for any existing callers/imports of the old name.
 HOOK_TEXT = PRE_PUSH_HOOK_TEXT
+
+
+def _hooks_dir(repo_root: str) -> Path:
+    """`<root>/.git/hooks`, except in worktrees/submodules where `.git` is a file:
+    there ask git for the real hooks path."""
+    root = Path(repo_root)
+    dot_git = root / ".git"
+    if dot_git.is_file():
+        res = proc.run(["git", "rev-parse", "--git-path", "hooks"], cwd=root, timeout=10)
+        if res.ok and res.stdout.strip():
+            hooks = Path(res.stdout.strip())
+            return hooks if hooks.is_absolute() else root / hooks
+    return dot_git / "hooks"
 
 
 def _installed_version(existing: str) -> int | None:
@@ -70,7 +111,7 @@ def _install_hook(
     legacy_markers: tuple[str, ...],
     repo_root: str,
 ) -> str:
-    hook = Path(repo_root) / ".git" / "hooks" / hook_name
+    hook = _hooks_dir(repo_root) / hook_name
     hook.parent.mkdir(parents=True, exist_ok=True)
 
     if hook.exists():
@@ -134,7 +175,7 @@ def _uninstall_hook(
     entirely rather than leaving a hook that's just a shebang and `exit
     $?` with nothing in between.
     """
-    hook = Path(repo_root) / ".git" / "hooks" / hook_name
+    hook = _hooks_dir(repo_root) / hook_name
 
     if not hook.exists():
         return "not installed"
