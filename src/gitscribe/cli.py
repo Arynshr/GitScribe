@@ -34,7 +34,7 @@ from gitscribe.core.diff_parser import (
 )
 from gitscribe.core.graph import build_graph
 from gitscribe.core.indexer import index_store
-from gitscribe.core.llm_client import MissingAPIKeyError
+from gitscribe.core.llm_client import MissingAPIKeyError, is_placeholder_key
 from gitscribe.core.progress import phase
 from gitscribe.core.merge_preview import WorktreeError, run_merge_preview
 from gitscribe.core.state import GitScribeState
@@ -233,7 +233,7 @@ def _ensure_merge_preview_alias() -> None:
 def _ensure_api_key() -> None:
     """Write API_KEY to .env if not already available"""
     load_dotenv(ENV_PATH)
-    if os.environ.get("API_KEY"):
+    if not is_placeholder_key(os.environ.get("API_KEY")):
         console.info(f"{console.PREFIX} API_KEY already set - leaving .env untouched")
         return
 

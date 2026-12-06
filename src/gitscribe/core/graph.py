@@ -25,7 +25,6 @@ is explicitly enabled, so existing behavior is unchanged by default.
 import functools
 import time
 
-from langgraph.graph import END, StateGraph
 
 from gitscribe.core.diff_parser import diff_parser_node
 from gitscribe.core.failure_router import failure_router_node, route_after_failure
@@ -93,6 +92,8 @@ def _traced(name: str, fn, emitter):
 
 
 def build_graph(cfg: dict, emitter=None):
+    from langgraph.graph import END, StateGraph  # lazy: heavy import
+
     g = StateGraph(GitScribeState)
 
     def node(name: str, fn) -> None:

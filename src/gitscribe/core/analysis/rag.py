@@ -13,13 +13,14 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from langchain_core.output_parsers import PydanticOutputParser
 from pydantic import BaseModel, Field
 
 from gitscribe.core.analysis.diff_symbols import changed_symbol_ids
+from gitscribe.core.egress import guard_paths
 from gitscribe.core.failure_router import classify_failure
 from gitscribe.core.generator import _extract_json_block
 from gitscribe.core.indexer.index_store import SearchResult, _get_connection, blast_radius, search
+from gitscribe.core.lazy import lazy_parser
 from gitscribe.core.telemetry import logger
 
 
@@ -96,6 +97,7 @@ def answer_query(query: str, context: RAGContext, cfg: dict):
     `build_chat_model`/`model.invoke` raise — callers decide how to
     surface or fall back.
     """
+    guard_paths([snippet.file for snippet in context.snippets])
     from gitscribe.core.llm_client import build_chat_model
 
     model_name = cfg.get("llm", {}).get("model", "llama-3.3-70b-versatile")
@@ -120,7 +122,7 @@ class _SandboxedReviewError(RuntimeError):
 class _SandboxedChatModel:
     """Minimal `.invoke(prompt) -> obj.content` shim around the local,
     loopback-only llama.cpp server used by the validation layer
-    (gitscribe/validation/ai.py) — same request shape and same
+    (the local llama.cpp endpoint) — same request shape and same
     localhost-only enforcement, reimplemented narrowly here rather than
     imported so that `core/analysis` doesn't take a hard dependency on
     `validation`'s review internals (only its config loader is reused,
@@ -189,10 +191,9 @@ def _sandboxed_ai_config(cfg: dict) -> dict:
     `validation` being present or correctly configured.
 
     `timeout_seconds` is overridable separately via
-    `review.agentic.sandboxed_timeout_seconds`: validation.ai's timeout
-    is tuned for a single-diff security review, but this path batches
-    several files into one prompt and can legitimately take much longer
-    on CPU inference — reusing the same budget for both is wrong.
+    `review.agentic.sandboxed_timeout_seconds` overrides the default
+    local-model request timeout when this path batches several files
+    into one prompt and needs more time on CPU inference.
     """
     from gitscribe.config_locator import find_config_path
     from gitscribe.validation.config import load_validation_config
@@ -230,7 +231,7 @@ class ReviewFindingsLLM(BaseModel):
     findings: list[ReviewFindingLLM] = Field(default_factory=list)
 
 
-_REVIEW_PARSER = PydanticOutputParser(pydantic_object=ReviewFindingsLLM)
+_REVIEW_PARSER = lazy_parser(ReviewFindingsLLM)
 
 _REVIEW_PROMPT = """You are reviewing a code change for correctness, risk, and \
 maintainability issues a linter would miss.
@@ -315,6 +316,10 @@ def run_agentic_review(
     llama.cpp server instead of the cloud BYOK provider. Default is
     False: unchanged behavior, unchanged call path.
     """
+    if not sandboxed:
+        from gitscribe.core.diff_parser import extract_files_changed
+
+        guard_paths(extract_files_changed(diff_hunk))
     review_cfg = cfg.get("review", {}).get("agentic", {})
     hops = review_cfg.get("hops", 2)
     max_context_tokens = review_cfg.get("max_context_tokens", 8000)
@@ -385,7 +390,7 @@ class _BatchReviewResponse(BaseModel):
     findings: list[_BatchReviewFindingLLM] = Field(default_factory=list)
 
 
-_BATCH_REVIEW_PARSER = PydanticOutputParser(pydantic_object=_BatchReviewResponse)
+_BATCH_REVIEW_PARSER = lazy_parser(_BatchReviewResponse)
 
 _BATCH_REVIEW_PROMPT = """You are reviewing several files changed in one commit for correctness, \
 risk, and maintainability issues a linter would miss.
@@ -488,6 +493,8 @@ def _pack_into_batches(
 def _run_batch_call(
     batch: list[tuple[str, str, list[int]]], cfg: dict, sandboxed: bool = False
 ) -> list[_BatchReviewFindingLLM]:
+    if not sandboxed:
+        guard_paths([file for file, _, _ in batch])
     review_cfg = cfg.get("review", {}).get("agentic", {})
     hops = review_cfg.get("hops", 2)
     max_retries = cfg.get("failure_handling", {}).get("max_retries", 2)

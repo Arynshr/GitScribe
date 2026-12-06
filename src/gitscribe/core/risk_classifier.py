@@ -7,15 +7,15 @@ all still work). risk_classifier_node_blended wraps it with the spec §3.5
 structural signal and is what build_graph should point at instead.
 """
 
-from langchain_core.output_parsers import JsonOutputParser
-from langchain_core.prompts import ChatPromptTemplate
 
 from gitscribe.core.analysis.diff_symbols import changed_symbol_ids
+from gitscribe.core.egress import guard_paths
 from gitscribe.core.indexer.index_store import _get_connection as _index_conn, blast_radius
+from gitscribe.core.lazy import lazy_prompt
 from gitscribe.core.llm_client import build_chat_model
 from gitscribe.core.state import GitScribeState
 
-RISK_PROMPT = ChatPromptTemplate.from_template(
+RISK_PROMPT = lazy_prompt(
     """You are a senior engineer triaging a code change.
 
 Files changed: {files_changed}
@@ -31,6 +31,8 @@ Respond ONLY with JSON: {{"risk_score": <float>, "reasoning": "<one sentence>"}}
 
 def build_risk_chain(cfg: dict):
     llm = build_chat_model(cfg, cfg["llm"]["model"], temperature=0)
+    from langchain_core.output_parsers import JsonOutputParser
+
     return RISK_PROMPT | llm | JsonOutputParser()
 
 
@@ -39,6 +41,7 @@ def risk_classifier_node(state: GitScribeState, cfg: dict) -> dict:
     if not cfg["risk_classifier"]["enabled"]:
         return {"risk_score": 1.0, "skip_generation": False}
 
+    guard_paths(state.files_changed)
     chain = build_risk_chain(cfg)
     try:
         result = chain.invoke(

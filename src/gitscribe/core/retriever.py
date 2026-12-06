@@ -4,14 +4,14 @@ Fixed 'last N PRs' fails on monorepos (irrelevant noise) and sparse repos
 (over-fetch nothing). Agent inspects candidates and decides stop/widen.
 """
 
-from langchain_core.output_parsers import JsonOutputParser
-from langchain_core.prompts import ChatPromptTemplate
 
 from gitscribe.core import memory
+from gitscribe.core.egress import guard_paths
+from gitscribe.core.lazy import lazy_prompt
 from gitscribe.core.llm_client import build_chat_model
 from gitscribe.core.state import GitScribeState
 
-RELEVANCE_PROMPT = ChatPromptTemplate.from_template(
+RELEVANCE_PROMPT = lazy_prompt(
     """You are deciding whether retrieved past PRs are useful style/context
 examples for a new PR on branch '{branch}' with changes: {change_summary}
 
@@ -33,6 +33,7 @@ def retriever_node(state: GitScribeState, cfg: dict) -> dict:
     min_n = cfg["retrieval"]["min_prs"]
     max_n = cfg["retrieval"]["max_prs"]
     branch = state.branch_name
+    guard_paths(state.files_changed)
 
     candidates = memory.fetch_prs_by_branch_prefix(_branch_prefix(branch), min_n)
     depth_used = min_n
@@ -44,6 +45,8 @@ def retriever_node(state: GitScribeState, cfg: dict) -> dict:
     # retrieval's own LLM-driven widening, which was never the intent.)
     if max_n > min_n:
         llm = build_chat_model(cfg, cfg["llm"]["model"], temperature=0)
+        from langchain_core.output_parsers import JsonOutputParser
+
         chain = RELEVANCE_PROMPT | llm | JsonOutputParser()
 
         max_iterations = 2

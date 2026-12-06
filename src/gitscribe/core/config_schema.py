@@ -51,11 +51,9 @@ class AgenticReviewConfig(BaseModel):
     sandboxed_timeout_seconds: int | None = Field(
         default=None,
         gt=0,
-        description="Overrides validation.ai.timeout_seconds specifically "
-        "for `gitscribe review --sandboxed`. That path batches several "
-        "files into one local-model call and can legitimately take much "
-        "longer than a single-diff validation.ai review, so reusing the "
-        "same budget for both is wrong. See "
+        description="Overrides the default local-model request timeout "
+        "for `gitscribe review --sandboxed`, which can batch several "
+        "files into one call and take longer on CPU inference. See "
         "core/analysis/rag.py:_sandboxed_ai_config.",
     )
     min_blast_radius_for_review: int | None = Field(
@@ -157,15 +155,9 @@ class AIReviewValidationConfig(BaseModel):
     enabled: bool = True
     force: bool = Field(
         default=False,
-        description="Always run the sandboxed AI review pass regardless of "
-        "'enabled' above. Equivalent to always passing `gitscribe verify "
-        "--force-agentic` - use this for a permanent/CI setting instead of "
-        "remembering the flag on every invocation. Independent of the "
-        "deterministic/static path's results either way: the two paths "
-        "always run on their own, one is never skipped because the other "
-        "already found something. Still requires --sandboxed (hooks "
-        "always pass it) to actually execute - this only overrides the "
-        "enabled gate, not the sandbox opt-in.",
+        description="Deprecated compatibility setting. `verify` runs "
+        "deterministic scanners only; use `review --sandboxed` for local "
+        "AI review.",
     )
     provider: Literal["llamacpp"] = "llamacpp"
     model: str = "qwen2.5-coder-3b-instruct-q4_k_m"

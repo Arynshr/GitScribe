@@ -14,6 +14,7 @@ import re
 from dataclasses import dataclass
 
 from gitscribe.core.diff_parser import GitCommandError, _run_git
+from gitscribe.core.egress import guard_paths
 from gitscribe.core.hooks import COMMIT_RE
 from gitscribe.core.llm_client import build_chat_model
 from gitscribe.core.progress import phase
@@ -88,6 +89,7 @@ def validate_message(message: str) -> str | None:
 
 
 def generate_message(changes: ChangeSet, cfg: dict, emitter: Emitter | None = None) -> str:
+    guard_paths(changes.files)
     with phase(emitter, "message") as info:
         model_name = cfg["llm"]["model"]
         llm = build_chat_model(cfg, model_name, temperature=0.2)

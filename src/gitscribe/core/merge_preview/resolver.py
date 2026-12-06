@@ -8,11 +8,11 @@ from __future__ import annotations
 
 import logging
 
-from langchain_core.output_parsers import PydanticOutputParser
-from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
+from gitscribe.core.egress import guard_paths
 from gitscribe.core.generator import _extract_json_block
+from gitscribe.core.lazy import lazy_parser, lazy_prompt
 from gitscribe.core.llm_client import build_chat_model
 from gitscribe.core.merge_preview.models import Confidence, FileReport, HunkContext, HunkResolution
 from gitscribe.core.telemetry import timed_llm_call
@@ -40,8 +40,8 @@ class _BatchResponse(BaseModel):
     resolutions: list[_BatchResolutionLLM]
 
 
-_SINGLE_PARSER = PydanticOutputParser(pydantic_object=_SingleResolutionLLM)
-_BATCH_PARSER = PydanticOutputParser(pydantic_object=_BatchResponse)
+_SINGLE_PARSER = lazy_parser(_SingleResolutionLLM)
+_BATCH_PARSER = lazy_parser(_BatchResponse)
 
 _SHARED_INSTRUCTIONS = (
     "You are resolving a git merge conflict. For each hunk, propose the merged "
@@ -55,7 +55,7 @@ _SHARED_INSTRUCTIONS = (
     "Never invent behavior that isn't present in ours_text, theirs_text, or base_text."
 )
 
-_BATCH_PROMPT = ChatPromptTemplate.from_template(
+_BATCH_PROMPT = lazy_prompt(
     _SHARED_INSTRUCTIONS
     + """
 
@@ -69,7 +69,7 @@ Respond with ONLY the JSON object — one entry per hunk_index listed above, \
 no preamble, no markdown fence, starting with {{ and ending with }}."""
 )
 
-_SINGLE_PROMPT = ChatPromptTemplate.from_template(
+_SINGLE_PROMPT = lazy_prompt(
     _SHARED_INSTRUCTIONS
     + """
 
@@ -113,6 +113,7 @@ def _fallback_resolution(hunk_index: int, error: Exception) -> HunkResolution:
 
 
 def _resolve_single(ctx: HunkContext, cfg: dict, model_name: str) -> HunkResolution:
+    guard_paths([ctx.hunk.file])
     llm = build_chat_model(cfg, model_name, temperature=0.1)
     prompt_value = _SINGLE_PROMPT.invoke(
         {
@@ -147,6 +148,7 @@ def _batch_resolve(
         return {}
 
     file = contexts[0].hunk.file
+    guard_paths([file])
     hunks_block = "\n\n".join(_hunk_block(c) for c in contexts)
 
     llm = build_chat_model(cfg, model_name, temperature=0.1)

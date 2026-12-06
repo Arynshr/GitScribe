@@ -1,11 +1,13 @@
 """
 Deterministic node: extracts and filters git diff.
 """
-import subprocess
+import os
+import re
 from pathlib import Path
 
 import pathspec
 
+from gitscribe.core import proc
 from gitscribe.core.state import GitScribeState
 
 # fallback patterns used only if no .gitignore exists / repo has none of these listed
@@ -36,14 +38,28 @@ def load_ignore_spec(repo_root: str = ".", extra_patterns: list[str] | None = No
 def _run_git(args: list[str], cwd: str | Path | None = None) -> str:
     """`cwd` lets callers run git against a different working tree (e.g. a
     disposable merge-preview worktree) without a second git-wrapper existing
-    elsewhere in the codebase. 
+    elsewhere in the codebase.
+
+    Goes through core.proc: argv list, timeout, UTF-8 decode with replacement
+    (non-UTF-8 file content must not crash the caller).
     """
-    result = subprocess.run(["git", *args], capture_output=True, text=True, cwd=cwd)
-    if result.returncode != 0:
+    result = proc.run(["git", *args], cwd=cwd)
+    if not result.ok:
         raise GitCommandError(
-            f"`git {' '.join(args)}` failed: {result.stderr.strip() or 'no error output'}"
+            f"`git {' '.join(args)}` failed: {result.stderr_tail.strip() or result.status}"
         )
     return result.stdout
+
+
+_BAD_REF_CHARS = re.compile(r"[\x00-\x20\x7f\\]")
+
+
+def _validate_ref(ref: str, what: str) -> str:
+    """Refs reach git as part of a revision argument. A leading '-' would be
+    parsed as an option (security R2); control chars/space never occur in refs."""
+    if not ref or ref.startswith("-") or _BAD_REF_CHARS.search(ref):
+        raise GitCommandError(f"invalid {what} ref: {ref!r}")
+    return ref
 
 
 def get_raw_diff(
@@ -67,7 +83,7 @@ def get_raw_diff(
     elif scope == "working":
         args = ["diff", "HEAD"]
     else:
-        args = ["diff", f"{base}...{head}"]
+        args = ["diff", f"{_validate_ref(base, 'base')}...{_validate_ref(head, 'head')}"]
     if paths:
         args.append("--")
         args.extend(paths)
@@ -75,7 +91,9 @@ def get_raw_diff(
 
 
 def get_commit_messages(base: str = "origin/main", head: str = "HEAD") -> list[str]:
-    output = _run_git(["log", f"{base}..{head}", "--pretty=format:%s"])
+    output = _run_git(
+        ["log", f"{_validate_ref(base, 'base')}..{_validate_ref(head, 'head')}", "--pretty=format:%s"]
+    )
     return [line for line in output.splitlines() if line.strip()]
 
 
@@ -83,15 +101,69 @@ def filter_ignored_files(files: list[str], spec: pathspec.PathSpec) -> list[str]
     return [f for f in files if not spec.match_file(f)]
 
 
+_C_ESCAPES = {"n": 10, "t": 9, "r": 13, "a": 7, "b": 8, "f": 12, "v": 11, '"': 34, "\\": 92}
+
+
+def _unquote_c(token: str) -> str:
+    """Decode a git C-quoted path ("..."): octal and simple escapes; bytes are
+    mapped back with the filesystem encoding so the path round-trips."""
+    body, out, i = token[1:-1], bytearray(), 0
+    while i < len(body):
+        ch = body[i]
+        if ch == "\\" and i + 1 < len(body):
+            nxt = body[i + 1]
+            if nxt in "01234567":
+                j = i + 1
+                while j < len(body) and j < i + 4 and body[j] in "01234567":
+                    j += 1
+                out.append(int(body[i + 1 : j], 8) & 0xFF)
+                i = j
+                continue
+            out.append(_C_ESCAPES.get(nxt, ord(nxt)))
+            i += 2
+            continue
+        out.extend(ch.encode("utf-8"))
+        i += 1
+    return os.fsdecode(bytes(out))
+
+
+def _split_quoted_pair(rest: str) -> list[str]:
+    tokens, i = [], 0
+    while i < len(rest):
+        if rest[i] == '"':
+            j = i + 1
+            while j < len(rest) and not (rest[j] == '"' and rest[j - 1] != "\\"):
+                j += 1
+            tokens.append(rest[i : j + 1])
+            i = j + 2
+        else:
+            j = rest.find(" ", i)
+            j = len(rest) if j == -1 else j
+            tokens.append(rest[i:j])
+            i = j + 1
+    return tokens
+
+
+def _path_from_diff_header(rest: str) -> str | None:
+    """`rest` is what follows 'diff --git '. Returns the b-side path."""
+    if '"' in rest:
+        toks = _split_quoted_pair(rest)
+        if len(toks) == 2:
+            b = _unquote_c(toks[1]) if toks[1].startswith('"') else toks[1]
+            return b[2:] if b.startswith("b/") else b
+    n = (len(rest) - 5) // 2  # unrenamed: "a/<p> b/<p>"
+    if (len(rest) - 5) % 2 == 0 and n > 0 and rest[:2] == "a/" and rest[2 + n : 5 + n] == " b/" and rest[2 : 2 + n] == rest[5 + n :]:
+        return rest[5 + n :]
+    idx = rest.rfind(" b/")  # renames/copies: best effort
+    return rest[idx + 3 :] if idx != -1 else None
+
+
 def extract_files_changed(diff_text: str) -> list[str]:
     files = []
     for line in diff_text.splitlines():
-        if line.startswith("diff --git"):
-            parts = line.split()
-            if len(parts) >= 4:
-                path = parts[3]
-                if path.startswith("b/"):
-                    path = path[2:]
+        if line.startswith("diff --git "):
+            path = _path_from_diff_header(line[len("diff --git ") :])
+            if path:
                 files.append(path)
     return files
 

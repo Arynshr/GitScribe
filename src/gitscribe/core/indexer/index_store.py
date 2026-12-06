@@ -5,6 +5,7 @@ pattern — not raw dicts across the public boundary.
 
 from __future__ import annotations
 
+import re
 import sqlite3
 import time
 from pathlib import Path
@@ -15,6 +16,8 @@ from pydantic import BaseModel
 
 from gitscribe.core.indexer import merkle
 from gitscribe.core.indexer.embedder import (
+    MODEL_NAME,
+    EmbeddingsUnavailable,
     blob_to_vector,
     cosine_similarity,
     embed_symbols,
@@ -24,6 +27,7 @@ from gitscribe.core.indexer.graph_builder import SymbolResolver, build_edges
 from gitscribe.core.indexer.merkle import IndexRunResult
 from gitscribe.core.indexer.parser import discover_python_files, parse_file
 from gitscribe.core.progress import phase, progress
+from gitscribe.core.telemetry import logger
 from gitscribe.events import Emitter
 
 INDEX_DB_PATH = Path.cwd() / "Storage" / "gitscribe_index.db"
@@ -54,11 +58,35 @@ def _get_connection() -> sqlite3.Connection:
     INDEX_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(INDEX_DB_PATH)
     conn.row_factory = sqlite3.Row
+    previous_version = _check_schema_version(conn)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA journal_mode = WAL")
     conn.execute("PRAGMA busy_timeout = 5000")
     conn.executescript(SCHEMA_PATH.read_text())
+    if previous_version < INDEX_SCHEMA_VERSION:
+        conn.execute(f"PRAGMA user_version = {INDEX_SCHEMA_VERSION}")
+        conn.commit()
     return conn
+
+
+# Bump together with a migration in merkle.ensure_migrated (or a successor) whenever
+# schema.sql changes shape. 0 = database created before versioning existed.
+INDEX_SCHEMA_VERSION = 1
+
+
+class IndexSchemaError(RuntimeError):
+    """The on-disk index was written by a newer GitScribe; fail closed, don't touch it."""
+
+
+def _check_schema_version(conn: sqlite3.Connection) -> int:
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    if version > INDEX_SCHEMA_VERSION:
+        conn.close()
+        raise IndexSchemaError(
+            f"index schema v{version} is newer than supported v{INDEX_SCHEMA_VERSION}; "
+            "upgrade GitScribe or rebuild the index"
+        )
+    return version
 
 
 def init_schema() -> None:
@@ -70,19 +98,27 @@ def search(query: str, cfg: dict, top_k: int = 10) -> list[SearchResult]:
     from gitscribe.core.indexer.embedder import _get_local_model
 
     provider = cfg.get("embedding", {}).get("provider", "local")
-    model_name = cfg.get("embedding", {}).get("model", "all-MiniLM-L6-v2")
+    model_name = cfg.get("embedding", {}).get("model", MODEL_NAME)
     if provider != "local":
         raise NotImplementedError("Hosted query embedding not yet implemented.")
 
-    model = _get_local_model(model_name)
+    try:
+        model = _get_local_model(model_name)
+    except EmbeddingsUnavailable as exc:
+        logger.warning("%s; falling back to lexical search", exc)
+        return _lexical_search(query, top_k)
     query_vec = model.encode([query], convert_to_numpy=True)[0]
 
     conn = _get_connection()
     rows = conn.execute(
         "SELECT s.id, s.name, s.kind, s.file, s.lineno, e.vector "
-        "FROM embeddings e JOIN symbols s ON s.id = e.symbol_id"
+        "FROM embeddings e JOIN symbols s ON s.id = e.symbol_id WHERE e.model = ?",
+        (model_name,),
     ).fetchall()
     conn.close()
+
+    if not rows:
+        return _lexical_search(query, top_k)
 
     scored = [
         (row, cosine_similarity(query_vec, blob_to_vector(row["vector"])))
@@ -101,6 +137,37 @@ def search(query: str, cfg: dict, top_k: int = 10) -> list[SearchResult]:
         )
         for row, score in scored[:top_k]
     ]
+
+_TOKEN_RE = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+")
+
+
+def _tokens(text: str) -> set[str]:
+    return {t.lower() for t in _TOKEN_RE.findall(text)}
+
+
+def _lexical_search(query: str, top_k: int) -> list[SearchResult]:
+    """No-embeddings retrieval: fraction of query tokens found in the symbol's name/path.
+    Deterministic (score desc, then name, file, line)."""
+    q = _tokens(query)
+    if not q:
+        return []
+    conn = _get_connection()
+    rows = conn.execute(
+        "SELECT id, name, kind, file, lineno FROM symbols WHERE kind IN ('function','class','method')"
+    ).fetchall()
+    conn.close()
+    scored = []
+    for row in rows:
+        hit = len(q & _tokens(f"{row['name']} {row['file']}")) / len(q)
+        if hit > 0:
+            scored.append((hit, row))
+    scored.sort(key=lambda t: (-t[0], t[1]["name"], t[1]["file"], t[1]["lineno"]))
+    return [
+        SearchResult(symbol_id=r["id"], name=r["name"], kind=r["kind"], file=r["file"],
+                     lineno=r["lineno"], score=score)
+        for score, r in scored[:top_k]
+    ]
+
 
 _CALLEE_CTE = """
 WITH RECURSIVE reach(id, depth) AS (
@@ -291,7 +358,13 @@ def reindex(
     with phase(emitter, "parse") as info:
         for i, path in enumerate(touched, 1):
             progress(emitter, "parse", i, len(touched), path)
-            for sym in parse_file(path):
+            try:
+                parsed = parse_file(path)
+            except (SyntaxError, UnicodeDecodeError, ValueError) as exc:
+                # one unparseable file must not abort the whole index (degrade, don't fail)
+                logger.warning("skipping %s: %s", path, exc)
+                continue
+            for sym in parsed:
                 cur = conn.execute(
                     """INSERT INTO symbols (name, kind, file, lineno, end_lineno, parent, file_hash)
                        VALUES (?, ?, ?, ?, ?, ?, ?)""",
@@ -320,8 +393,16 @@ def reindex(
         embeddable = [(sid, sym) for sid, sym in new_symbols_with_ids if sym.kind in ("function", "class", "method")]
         if embeddable:
             with phase(emitter, "embed") as info:
-                vectors = embed_symbols([s for _, s in embeddable], cfg)
-                model_name = cfg.get("embedding", {}).get("model", "all-MiniLM-L6-v2")
+                try:
+                    vectors = embed_symbols([s for _, s in embeddable], cfg)
+                except EmbeddingsUnavailable as exc:
+                    logger.warning("%s; indexed symbols and edges without embeddings (after installing the extra, run `gitscribe index --force`)", exc)
+                    vectors = None
+                if vectors is None:
+                    info["symbols"] = 0
+                    embeddable = []
+                    vectors = []
+                model_name = cfg.get("embedding", {}).get("model", MODEL_NAME)
                 for (sid, _), vec in zip(embeddable, vectors, strict=True):
                     conn.execute(
                         """INSERT INTO embeddings (symbol_id, vector, model) VALUES (?, ?, ?)

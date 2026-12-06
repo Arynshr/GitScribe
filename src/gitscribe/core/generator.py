@@ -5,10 +5,10 @@ This is the README's core 'chain' — no agent behavior, single call.
 
 import json
 
-from langchain_core.output_parsers import PydanticOutputParser
-from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 
+from gitscribe.core.egress import guard_paths
+from gitscribe.core.lazy import lazy_parser, lazy_prompt
 from gitscribe.core.llm_client import build_chat_model
 from gitscribe.core.state import GitScribeState
 from gitscribe.core.telemetry import timed_llm_call
@@ -22,7 +22,7 @@ class PRDescription(BaseModel):
     impact: str = Field(description="Risk/impact notes")
 
 
-PARSER = PydanticOutputParser(pydantic_object=PRDescription)
+PARSER = lazy_parser(PRDescription)
 
 STYLE_INSTRUCTIONS = {
     "default": "Write in a clear, professional tone with complete sentences.",
@@ -30,7 +30,7 @@ STYLE_INSTRUCTIONS = {
     "detailed": "Be thorough. Explain reasoning behind changes and call out edge cases considered.",
 }
 
-GEN_PROMPT = ChatPromptTemplate.from_template(
+GEN_PROMPT = lazy_prompt(
     """You are a senior software engineer writing a Pull Request description.
 
 Style: {style_instruction}
@@ -108,6 +108,7 @@ def generator_node(state: GitScribeState, cfg: dict) -> dict:
     model_name = cfg["llm"]["model"] if not state.fallback_used else cfg["llm"]["fallback_model"]
     style_instruction = STYLE_INSTRUCTIONS.get(state.style, STYLE_INSTRUCTIONS["default"])
 
+    guard_paths(state.files_changed)
     llm = build_chat_model(cfg, model_name, temperature=cfg["llm"]["temperature"])
     prompt_value = GEN_PROMPT.invoke(
         {
