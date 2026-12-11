@@ -14,9 +14,8 @@ from __future__ import annotations
 import argparse
 import json
 import platform
-import resource
 import statistics
-import subprocess  # noqa: S404 - tooling script, argv lists only, no shell
+import subprocess
 import sys
 import time
 from importlib import metadata
@@ -63,9 +62,9 @@ def cold_start(runs: int) -> dict:
     for cmd in COMMANDS:
         argv = ["gitscribe", *cmd.split()]
         code = (
-            "import sys; sys.argv=%r\n"
+            f"import sys; sys.argv={argv!r}\n"
             "from gitscribe.validation.cli import app\n"
-            "try: app()\nexcept SystemExit: pass" % (argv,)
+            "try: app()\nexcept SystemExit: pass"
         )
         out[cmd] = _summ([_run(code) for _ in range(runs)])
     return out
@@ -97,13 +96,19 @@ def install_size() -> dict:
 
 
 def peak_rss_import() -> dict:
-    code = "import gitscribe.validation.cli"
+    code = (
+        "import gitscribe.validation.cli\n"
+        "import resource\n"
+        "print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)"
+    )
     p = subprocess.run(  # noqa: S603
-        [sys.executable, "-c", code], capture_output=True, timeout=TIMEOUT, check=False
+        [sys.executable, "-c", code], capture_output=True, text=True,
+        timeout=TIMEOUT, check=False,
     )
     if p.returncode != 0:
         return {"error": "import failed"}
-    kb = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+    rss = int(p.stdout.strip())
+    kb = rss // 1024 if sys.platform == "darwin" else rss
     return {"peak_rss_kb_posix": kb}
 
 

@@ -5,6 +5,9 @@ Provider-agnostic chat model factory.
 import os
 import re
 
+from urllib.parse import urlparse
+
+from gitscribe.core import egress_gateway
 from gitscribe.core.egress import prepare_payload
 
 
@@ -37,6 +40,10 @@ def _prepare_model_input(value):
 
 def build_chat_model(cfg: dict, model_name: str, temperature: float = 0.0):
     """Build a chat model for `model_name` using cfg["llm"]["provider"]/["base_url"]."""
+    base_url = cfg["llm"].get("base_url")
+    # Offline switch and TLS-except-loopback (security.md sections 3-4).
+    egress_gateway.guard_llm_call(cfg, base_url)
+
     api_key = os.environ.get("API_KEY")
     if is_placeholder_key(api_key):
         raise MissingAPIKeyError(
@@ -53,9 +60,16 @@ def build_chat_model(cfg: dict, model_name: str, temperature: float = 0.0):
         "temperature": temperature,
     }
 
-    base_url = cfg["llm"].get("base_url")
     if base_url:
         kwargs["base_url"] = base_url
 
     model = init_chat_model(**kwargs)
-    return RunnableLambda(lambda value: model.invoke(_prepare_model_input(value)))
+    destination = (urlparse(base_url).hostname if base_url else None) or kwargs["model_provider"]
+
+    def _invoke(value):
+        prepared = _prepare_model_input(value)
+        # Ledger: destination + size only, never the payload.
+        egress_gateway.record("llm", destination, egress_gateway.payload_bytes(prepared), detail=model_name)
+        return model.invoke(prepared)
+
+    return RunnableLambda(_invoke)

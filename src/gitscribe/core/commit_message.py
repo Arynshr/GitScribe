@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 from gitscribe.core.diff_parser import GitCommandError, _run_git
 from gitscribe.core.egress import guard_paths
-from gitscribe.core.hooks import COMMIT_RE
+from gitscribe.core.hooks import DEFAULT_COMMIT_TYPES, commit_types, validate_subject
 from gitscribe.core.llm_client import build_chat_model
 from gitscribe.core.progress import phase
 from gitscribe.core.telemetry import timed_llm_call
@@ -25,17 +25,38 @@ from gitscribe.events import Emitter
 # purpose. Stat summary is always included, the patch is cut to this many chars.
 MAX_DIFF_CHARS = 12_000
 
-SYSTEM = (
-    "You write git commit messages in the Conventional Commits format.\n"
-    "Rules:\n"
-    "- First line: <type>(<optional-scope>): <description>\n"
-    "- type is one of: feat fix build chore ci docs style refactor perf test\n"
-    "- scope is lowercase [a-z0-9_-] only; description starts with a lowercase letter, "
-    "imperative mood, at most 72 characters, no trailing period\n"
-    "- Optional body after a blank line explaining what and why (not how), wrapped at 72 columns\n"
-    "- Add a 'BREAKING CHANGE: ...' footer only for genuinely breaking changes\n"
-    "- Output ONLY the commit message. No code fences, no commentary."
-)
+def build_system(settings: dict | None = None) -> str:
+    """The generation prompt for the `commit_message:` settings. With no settings
+    (or defaults) it is the original prompt, word for word."""
+    settings = settings or {}
+    types = " ".join(commit_types(settings))
+    scopes = settings.get("scopes") or []
+    if scopes:
+        scope_rule = f"scope {'is required and ' if settings.get('require_scope') else ''}must be one of: {' '.join(scopes)}"
+    elif settings.get("require_scope"):
+        scope_rule = "a scope is required; it is lowercase [a-z0-9_-] only"
+    else:
+        scope_rule = "scope is lowercase [a-z0-9_-] only"
+    limit = settings.get("max_subject_length")
+    length = (
+        f"imperative mood, the whole first line at most {limit} characters"
+        if limit
+        else "imperative mood, at most 72 characters"
+    )
+    return (
+        "You write git commit messages in the Conventional Commits format.\n"
+        "Rules:\n"
+        "- First line: <type>(<optional-scope>): <description>\n"
+        f"- type is one of: {types}\n"
+        f"- {scope_rule}; description starts with a lowercase letter, "
+        f"{length}, no trailing period\n"
+        "- Optional body after a blank line explaining what and why (not how), wrapped at 72 columns\n"
+        "- Add a 'BREAKING CHANGE: ...' footer only for genuinely breaking changes\n"
+        "- Output ONLY the commit message. No code fences, no commentary."
+    )
+
+
+SYSTEM = build_system()
 
 
 class CommitMessageError(RuntimeError):
@@ -78,14 +99,11 @@ def _clean(text: str) -> str:
     return text.strip("`").strip()
 
 
-def validate_message(message: str) -> str | None:
-    """None when the subject satisfies the repo's commit-msg hook, else why not."""
+def validate_message(message: str, settings: dict | None = None) -> str | None:
+    """None when the subject satisfies the repo's commit-msg hook (and the
+    `commit_message:` settings), else why not."""
     subject = message.splitlines()[0] if message.strip() else ""
-    if not subject:
-        return "empty commit message"
-    if COMMIT_RE.match(subject):
-        return None
-    return f"subject is not a valid Conventional Commit for this repo's commit-msg hook: {subject!r}"
+    return validate_subject(subject, settings)
 
 
 def generate_message(changes: ChangeSet, cfg: dict, emitter: Emitter | None = None) -> str:
@@ -100,7 +118,7 @@ def generate_message(changes: ChangeSet, cfg: dict, emitter: Emitter | None = No
         human += f"\nPatch{' (truncated)' if changes.truncated else ''}:\n{changes.diff}"
         try:
             with timed_llm_call("commit_message", model_name) as ctx:
-                ai_msg = llm.invoke([("system", SYSTEM), ("human", human)])
+                ai_msg = llm.invoke([("system", build_system(cfg.get("commit_message"))), ("human", human)])
                 ctx["usage"] = getattr(ai_msg, "usage_metadata", None)
         except Exception as e:
             raise CommitMessageError(f"LLM call failed: {str(e)[:200]}") from e

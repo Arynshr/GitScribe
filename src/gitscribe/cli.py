@@ -2,7 +2,6 @@ import json
 import os
 import shutil
 import stat
-import subprocess
 import sys
 from enum import StrEnum
 from pathlib import Path
@@ -15,8 +14,9 @@ from pydantic import ValidationError
 
 from gitscribe import console, ui
 from gitscribe.config_locator import find_config_path
-from gitscribe.core import commit_message as cm, hooks as hook_utils, memory
-from gitscribe.core.analysis import linter as linter_mod
+from gitscribe.exit_codes import ExitCode
+from gitscribe.core import commit_message as cm, hooks as hook_utils, memory, proc
+from gitscribe.core.analysis import linter as linter_mod, review_ignore
 from gitscribe.core.analysis.diff_symbols import split_diff_by_file
 from gitscribe.core.analysis.rag import (
     answer_query,
@@ -88,14 +88,26 @@ def load_config(path: str | None = None) -> dict:
     (already the result of `GitScribeConfig.as_dict()`) — callers should
     use the return value as-is, not call `.as_dict()` on it again.
     """
+    explicit = path is not None  # a caller-chosen path is trusted as before
     path = path or find_config_path()
+
+    from gitscribe.core import config_trust  # stdlib-only; keeps the trust table in one place
 
     try:
         with open(path) as f:
             raw = yaml.safe_load(f) or {}
     except FileNotFoundError as e:
-        console.error(f"config file not found: {path}")
-        raise typer.Exit(1) from e
+        if explicit or config_trust.user_config_path() is None:
+            console.error(f"config file not found: {path}")
+            raise typer.Exit(1) from e
+        raw = {}  # no repo config, but a user-level config exists
+
+    if not explicit:
+        # security.md section 5: repo-level config cannot set endpoints/egress/scanners.
+        trust = config_trust.apply_trust(raw, path)
+        raw = trust.raw
+        for warning in trust.warnings:
+            console.warn(warning)
 
     try:
         validated = GitScribeConfig(**raw)
@@ -106,17 +118,22 @@ def load_config(path: str | None = None) -> dict:
     return validated.as_dict()
 
 
+class _ExternalCommandFailed(Exception):
+    def __init__(self, returncode: int) -> None:
+        super().__init__(returncode)
+        self.returncode = returncode
+
+
 def current_branch() -> str:
     """Reuses diff_parser's git-command wrapper instead of a second
-    unguarded subprocess.run(check=True) - outside a git repo (or with git
+    unguarded process call - outside a git repo (or with git
     missing) this now raises the same GitCommandError callers already
     catch, instead of an uncaught CalledProcessError traceback."""
     return _run_git(["rev-parse", "--abbrev-ref", "HEAD"]).strip()
 
 
 def is_gh_authenticated() -> bool:
-    result = subprocess.run(["gh", "auth", "status"], capture_output=True, text=True)
-    return result.returncode == 0
+    return proc.run(["gh", "auth", "status"], timeout=30).ok
 
 
 def default_branch() -> str | None:
@@ -124,29 +141,19 @@ def default_branch() -> str | None:
     can't be determined (no origin remote, detached HEAD info, etc.) —
     callers treat that as "unknown", not an error.
     """
-    result = subprocess.run(
-        ["git", "symbolic-ref", "refs/remotes/origin/HEAD"],
-        capture_output=True, text=True,
-    )
-    if result.returncode != 0:
+    result = proc.run(["git", "symbolic-ref", "refs/remotes/origin/HEAD"], timeout=30)
+    if not result.ok:
         return None
     return result.stdout.strip().rsplit("/", 1)[-1]
 
 
 def has_upstream_tracking_branch() -> bool:
-    result = subprocess.run(
-        ["git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"],
-        capture_output=True, text=True,
-    )
-    return result.returncode == 0
+    return proc.run(["git", "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], timeout=30).ok
 
 
 def existing_pr_url(branch: str) -> str | None:
-    result = subprocess.run(
-        ["gh", "pr", "list", "--head", branch, "--state", "open", "--json", "url"],
-        capture_output=True, text=True,
-    )
-    if result.returncode != 0:
+    result = proc.run(["gh", "pr", "list", "--head", branch, "--state", "open", "--json", "url"], timeout=60)
+    if not result.ok:
         return None
     try:
         prs = json.loads(result.stdout)
@@ -211,20 +218,15 @@ def _ensure_merge_preview_alias() -> None:
     short on conflicts), so a git alias is the closest "native-feeling"
     integration point available.
     """
-    existing = subprocess.run(
-        ["git", "config", "--get", "alias.merge-preview"], capture_output=True, text=True
-    )
-    if existing.returncode == 0 and existing.stdout.strip() and "gitscribe merge-preview" not in existing.stdout:
+    existing = proc.run(["git", "config", "--get", "alias.merge-preview"], timeout=30)
+    if existing.ok and existing.stdout.strip() and "gitscribe merge-preview" not in existing.stdout:
         console.warn(
             f"git alias 'merge-preview' already set to '{existing.stdout.strip()}' - leaving it alone"
         )
         return
 
-    result = subprocess.run(
-        ["git", "config", "alias.merge-preview", "!gitscribe merge-preview"],
-        capture_output=True, text=True,
-    )
-    if result.returncode != 0:
+    result = proc.run(["git", "config", "alias.merge-preview", "!gitscribe merge-preview"], timeout=30)
+    if not result.ok:
         console.warn(f"could not configure `git merge-preview` alias: {result.stderr.strip()}")
         return
     console.success("configured `git merge-preview <branch>` as a shortcut for `gitscribe merge-preview <branch>`")
@@ -260,7 +262,7 @@ def _ensure_api_key() -> None:
         ENV_PATH.chmod(0o600)  # secret: owner-only
     console.success(f"wrote API_KEY to {ENV_PATH.resolve()}")
     # exit code 1 = inside a repo and NOT ignored (128 = not a repo: nothing to warn about)
-    if subprocess.run(["git", "check-ignore", "-q", str(ENV_PATH)], capture_output=True).returncode == 1:
+    if proc.run(["git", "check-ignore", "-q", "--", str(ENV_PATH)], timeout=30).returncode == 1:
         console.warn(f"{ENV_PATH} is not in .gitignore - add it so the API key is never committed")
 
 
@@ -455,10 +457,12 @@ def create_pr(
             # branch. The risk check has already run once for this diff;
             # re-running it on GitScribe's own plumbing push serves no
             # purpose and is the actual cause of the loop.
-            subprocess.run(["git", "push", "-u", "origin", branch, "--no-verify"], check=True)
-        except subprocess.CalledProcessError as e:
+            pushed = proc.run_inherit(["git", "push", "-u", "origin", "--no-verify", "--", branch])
+            if not pushed.ok:
+                raise _ExternalCommandFailed(pushed.returncode or 1)
+        except _ExternalCommandFailed as e:
             console.error("`git push` failed — see output above.")
-            raise typer.Exit(e.returncode or 1) from e
+            raise typer.Exit(e.returncode) from e
 
     require_api_key()
     config = _apply_validate_flag(load_config(), validate)
@@ -483,20 +487,34 @@ def create_pr(
     if status == "skipped":
         console.warn("diff below trivial threshold - opening PR with a generic template description")
 
-    try:
-        subprocess.run([
-            "gh", "pr", "create",
-            "--title", result["pr_title"],
-            "--body", result["pr_body"],
-        ], check=True)
-    except subprocess.CalledProcessError as e:
+    created = proc.run_inherit(
+        ["gh", "pr", "create", "--title", result["pr_title"], "--body", result["pr_body"]]
+    )
+    if not created.ok:
         console.error(
             "`gh pr create` failed (see gh's output above for the reason). "
             "PR description was generated but not opened."
         )
-        raise typer.Exit(e.returncode or 1) from e
+        raise typer.Exit(created.returncode or 1)
 
     memory.save_pr(result["branch_name"], result["pr_title"], result["pr_body"])
+
+
+def _note_index_coverage() -> None:
+    """Tell the user when query/graph results come from a partial or scoped
+    index. Never fails the command."""
+    try:
+        cov = index_store.coverage()
+    except Exception:  # noqa: BLE001 - advisory only
+        return
+    if cov.is_partial:
+        console.warn("index is PARTIAL (" + "; ".join(cov.partial_reasons) + ") - results may miss code outside it.")
+    elif cov.is_scoped:
+        typer.echo(
+            f"index covers only: {', '.join(cov.include) or 'whole repo'}"
+            + (f" (excluding {', '.join(cov.exclude)})" if cov.exclude else ""),
+            err=True,  # stdout stays clean for --json
+        )
 
 
 @app.command()
@@ -530,6 +548,9 @@ def index(
         "files_changed": result.files_changed,
         "files_skipped": result.files_skipped,
         "skipped_entirely": result.skipped_entirely,
+        "partial": result.partial,
+        "partial_reasons": result.partial_reasons,
+        "files_deferred": result.files_deferred,
     }
 
     run.result(**stats)
@@ -541,6 +562,11 @@ def index(
         console.success(
             f"indexed {symbol_count} symbols, {edge_count} edges ({resolved_count} resolved) "
             f"— {result.files_changed} file(s) reprocessed, {result.files_skipped} skipped"
+        )
+    if result.partial and not json_output:
+        console.warn(
+            "index is PARTIAL: " + "; ".join(result.partial_reasons)
+            + ". Raise the limit(s) in `index:` and run `gitscribe index --force` to complete it."
         )
 
 
@@ -562,7 +588,7 @@ def review_cmd(
     lint_count = 0
     if config.get("review", {}).get("lint", {}).get("enabled", True):
         try:
-            findings = linter_mod.run_ruff(".")
+            findings = _apply_review_ignore(linter_mod.run_ruff("."), config)
             lint_count = linter_mod.write_lint_findings(findings)
         except (linter_mod.RuffNotFoundError, linter_mod.RuffError) as e:
             console.warn(f"lint pass skipped: {e}")
@@ -579,7 +605,9 @@ def review_cmd(
             # rules already caught anything dangerous on the current
             # tree); everything else is packed into as few LLM calls as
             # fit the token budget instead of one call per file.
-            per_file_diffs = split_diff_by_file(raw_diff)
+            per_file_diffs = review_ignore.filter_diff_files(
+                split_diff_by_file(raw_diff), (config.get("review") or {}).get("ignore")
+            )
             try:
                 results, anchors, reviewed_files = run_batched_agentic_review(
                     per_file_diffs, config, sandboxed=sandboxed
@@ -626,6 +654,8 @@ def query(
     except Exception as e:
         console.error(f"retrieval failed: {e}")
         raise typer.Exit(code=1) from e
+
+    _note_index_coverage()
 
     if not context.snippets:
         console.warn(
@@ -694,6 +724,7 @@ def lint(
     """List ruff findings (file, line, rule, message); `--fix` / `--format` repair them."""
     paths = _existing_paths(path)
     label = f" --path {' --path '.join(paths)}" if paths else ""
+    config = _optional_config()
     try:
         if diff:
             out = linter_mod.preview_fixes(repo_root, paths, unsafe_fixes)
@@ -702,13 +733,15 @@ def lint(
             console.info(out.strip() or "nothing to change")
             return
 
-        before = linter_mod.run_ruff(repo_root, paths)
+        before = _apply_review_ignore(linter_mod.run_ruff(repo_root, paths), config)
         if fix or format_code:
             if fix:
                 linter_mod.apply_fixes(repo_root, paths, unsafe_fixes)
             if format_code:
                 linter_mod.format_code(repo_root, paths)
-        findings = linter_mod.run_ruff(repo_root, paths) if (fix or format_code) else before
+        findings = (
+            _apply_review_ignore(linter_mod.run_ruff(repo_root, paths), config) if (fix or format_code) else before
+        )
     except linter_mod.RuffNotFoundError as e:
         console.error(str(e))
         raise typer.Exit(1) from e
@@ -773,6 +806,7 @@ def graph(
     finally:
         conn.close()
     results = index_store.blast_radius(symbol_id, max_depth=depth)
+    _note_index_coverage()
 
     if json_output:
         typer.echo(json.dumps([r.model_dump() for r in results], indent=2))
@@ -812,6 +846,34 @@ def _prepare_message(paths, include_untracked, message, stream, title, to_stderr
     return changes, message, run
 
 
+def _optional_config() -> dict:
+    """Config for commands that also work without one (`lint`): {} when neither a
+    repo nor a user-level config file exists."""
+    from gitscribe.core import config_trust
+
+    if not Path(find_config_path()).is_file() and config_trust.user_config_path() is None:
+        return {}
+    return load_config()
+
+
+def _apply_review_ignore(findings: list, config: dict) -> list:
+    """Drop findings excluded by `review.ignore` (never security findings)."""
+    kept, _, warnings = review_ignore.filter_findings(
+        findings, (config.get("review") or {}).get("ignore"), "."
+    )
+    for warning in warnings:
+        console.warn(warning)
+    return kept
+
+
+def _commit_settings() -> dict | None:
+    """The `commit_message:` settings, or None (defaults) if config can't load."""
+    try:
+        return load_config().get("commit_message")
+    except (typer.Exit, SystemExit):
+        return None
+
+
 @app.command(name="commit-message")
 def commit_message_cmd(
     path: list[str] | None = _PATH_OPT,
@@ -821,7 +883,7 @@ def commit_message_cmd(
     """Write a Conventional Commit message for staged changes (or --path). Prints only the message
     on stdout, so it composes: git commit -m "$(gitscribe commit-message)"."""
     _, message, run = _prepare_message(_existing_paths(path), include_untracked, None, stream, "commit-message", to_stderr=True)
-    problem = cm.validate_message(message)
+    problem = cm.validate_message(message, _commit_settings())
     if problem:
         console.warn(problem)
     run.result(message=message, valid=problem is None)
@@ -856,7 +918,7 @@ def commit(
         if edit:
             edited = typer.edit(message)
             message, edit = (edited.strip() if edited else message), False
-        problem = cm.validate_message(message)
+        problem = cm.validate_message(message, _commit_settings())
         console.info(f"\n{message}\n")
         console.info("  " + ", ".join([*changes.files, *changes.untracked][:8]) + (" …" if len(changes.files) + len(changes.untracked) > 8 else ""))
         if problem:
@@ -904,14 +966,12 @@ def pre_push_cmd():
         console.warn(f"high-risk diff ({result['risk_score']:.2f}): {result['risk_reasoning']}")
         if hard_block:
             console.error("blocked — override with: git push --no-verify")
-            raise typer.Exit(code=1)
+            raise typer.Exit(code=int(ExitCode.POLICY_BLOCK))
 
-    no_upstream = subprocess.run(
-        ["git", "rev-parse", "-q", "--verify", "@{u}"], capture_output=True
-    ).returncode != 0
+    no_upstream = not proc.run(["git", "rev-parse", "-q", "--verify", "@{u}"], timeout=30).ok
     if no_upstream:
         if shutil.which("gitscribe"):
-            subprocess.run(["gitscribe", "create-pr"])
+            proc.run_inherit(["gitscribe", "create-pr"])
 
 
 @app.command(name="merge-check")
@@ -929,7 +989,7 @@ def merge_check_cmd():
         console.warn(f"merge risk ({result['risk_score']:.2f}): {result['risk_reasoning']}")
         if hard_block:
             console.error("blocked — override with: git merge --no-verify")
-            raise typer.Exit(code=1)
+            raise typer.Exit(code=int(ExitCode.POLICY_BLOCK))
     console.success(f"merge-check passed (risk {result['risk_score']:.2f})")
 
 
@@ -957,10 +1017,10 @@ def post_merge_cmd(ff: str = typer.Option("0")):
     if cfg.get("hooks", {}).get("post_merge", {}).get("auto_tag", False):
         bump = hook_utils.BUMP_FILE.read_text().strip() if hook_utils.BUMP_FILE.exists() else "patch"
         tag = hook_utils.next_tag(bump)
-        subprocess.run(["git", "tag", tag])
+        proc.run_inherit(["git", "tag", "--", tag])
         print(f"gitscribe: tagged {tag} ({bump})")
         if cfg["hooks"]["post_merge"].get("push_tag", False):
-            subprocess.run(["git", "push", "origin", tag])
+            proc.run_inherit(["git", "push", "origin", "--", tag])
 
 
 @app.command(name="commit-msg")
@@ -974,13 +1034,15 @@ def commit_msg_cmd(msg_file: str = typer.Argument(...)):
     if subject.startswith(("Merge ", "Revert ")):
         return
 
-    if not hook_utils.COMMIT_RE.match(subject):
-        print(f"✗ not a Conventional Commit:\n  {subject}", file=sys.stderr)
+    settings = cfg.get("commit_message")
+    problem = hook_utils.validate_subject(subject, settings)
+    if problem:
+        print(f"✗ {problem}\n  {subject}", file=sys.stderr)
         print("  format: <type>(<scope>)!: <description>", file=sys.stderr)
-        print("  types: feat fix build chore ci docs style refactor perf test", file=sys.stderr)
-        raise typer.Exit(code=1)
+        print(f"  types: {' '.join(hook_utils.commit_types(settings))}", file=sys.stderr)
+        raise typer.Exit(code=int(ExitCode.POLICY_BLOCK))
 
-    bump = hook_utils.bump_for_commit(subject, raw)
+    bump = hook_utils.bump_for_commit(subject, raw, settings)
     hook_utils.BUMP_FILE.write_text(bump)
 
 
@@ -1052,6 +1114,10 @@ def merge_preview_cmd(
         "Nothing has been applied — this is a preview. Run the real merge "
         "yourself once you've reviewed it."
     )
+
+from gitscribe.config_cmd import config_app  # noqa: E402 - registered last; light import
+
+app.add_typer(config_app, name="config")
 
 if __name__ == "__main__":
     app()

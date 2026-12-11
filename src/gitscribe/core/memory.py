@@ -3,9 +3,12 @@ Local sqlite memory layer -- one DB per user directory
 """
 
 import sqlite3
-from pathlib import Path
 
-DB_PATH = Path.cwd() / "Storage" / "gitscribe.db"
+from gitscribe.core import paths
+
+# Per-repo state dir outside the repository (ADR 0008).
+_DEFAULT_DB_PATH = paths.state_file("gitscribe.db")
+DB_PATH = _DEFAULT_DB_PATH
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS prs (
@@ -50,8 +53,12 @@ def ensure_migrated(conn: sqlite3.Connection) -> None:
 
 
 def get_connection() -> sqlite3.Connection:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    if DB_PATH == _DEFAULT_DB_PATH:
+        # One-time copy of PR memory from the pre-ADR-0008 `<cwd>/Storage/` location.
+        paths.migrate_legacy("gitscribe.db", DB_PATH)
+    paths.ensure_private_dir(DB_PATH.parent)
     conn = sqlite3.connect(DB_PATH)
+    paths.secure_file(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA journal_mode = WAL")

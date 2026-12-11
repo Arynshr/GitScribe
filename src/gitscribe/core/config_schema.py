@@ -1,6 +1,7 @@
+import re
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class LLMConfig(BaseModel):
@@ -34,6 +35,79 @@ class EmbeddingConfig(BaseModel):
     model: str = "all-MiniLM-L6-v2"
 
 
+class EgressConfig(BaseModel):
+    """Outbound-traffic policy. User-level config only: a repo-level `egress:`
+    block is ignored (core/config_trust.py, security.md section 5)."""
+
+    offline: bool = Field(
+        default=False,
+        description="Block every hosted-model call and download. Same as GITSCRIBE_OFFLINE=1.",
+    )
+    allow_downloads: bool = Field(
+        default=False,
+        description="Allow model/tool downloads without an interactive prompt. Hooks and CI "
+        "never download unless this (or GITSCRIBE_ALLOW_DOWNLOADS=1) is set.",
+    )
+
+
+class IndexConfig(BaseModel):
+    """What the code index covers and how large it may grow. Every limit is
+    unset by default; a limit that is hit makes the run `partial` (reported by
+    `gitscribe index`, `query` and `graph`) instead of truncating silently."""
+
+    include: list[str] = Field(
+        default_factory=list,
+        description="Repo-relative subtrees to index (empty = whole repo). Example: [src/core, services/api].",
+    )
+    exclude: list[str] = Field(
+        default_factory=list,
+        description="Paths or globs to leave out (`*` also crosses `/`). Applied on top of .gitignore and ignore_patterns.",
+    )
+    max_files: int | None = Field(
+        default=None, gt=0, description="Index at most this many files (first N by path)."
+    )
+    max_symbols: int | None = Field(
+        default=None, gt=0, description="Stop parsing new files once the index holds this many symbols (checked per file)."
+    )
+    max_db_mb: float | None = Field(
+        default=None, gt=0, description="Soft cap on the index file size; embeddings stop when the budget is used."
+    )
+    max_embed_symbols: int | None = Field(
+        default=None, gt=0, description="Embed at most this many symbols; the rest stay searchable lexically."
+    )
+
+
+class CommitMessageConfig(BaseModel):
+    """Commit-message policy used by `commit-msg`, `commit` and `commit-message`.
+    Defaults reproduce the built-in Conventional Commits rules."""
+
+    types: list[str] = Field(
+        default_factory=lambda: ["feat", "fix", "build", "chore", "ci", "docs", "style", "refactor", "perf", "test"],
+        min_length=1,
+        description="Allowed commit types (lowercase words).",
+    )
+    scopes: list[str] = Field(
+        default_factory=list,
+        description="Allowed scopes; empty allows any [a-z0-9_-]+ scope.",
+    )
+    require_scope: bool = Field(default=False, description="Reject subjects without a (scope).")
+    max_subject_length: int | None = Field(
+        default=None,
+        gt=0,
+        le=200,
+        description="Maximum length of the whole first line. Unset keeps the built-in limit "
+        "(description at most 99 characters).",
+    )
+
+    @field_validator("types", "scopes")
+    @classmethod
+    def _lowercase_words(cls, values: list[str]) -> list[str]:
+        for value in values:
+            if not re.fullmatch(r"[a-z0-9_-]+", value):
+                raise ValueError(f"{value!r}: use lowercase letters, digits, _ or -")
+        return values
+
+
 class MergePreviewConfig(BaseModel):
     escalate_below_confidence: Literal["high", "medium"] = "high"
     blast_radius_depth: int = Field(gt=0, default=2)
@@ -42,6 +116,20 @@ class MergePreviewConfig(BaseModel):
 
 class LintReviewConfig(BaseModel):
     enabled: bool = True
+
+
+class ReviewIgnoreConfig(BaseModel):
+    """Exclusions for `lint` and `review`. Security (`S*`) lint findings can never
+    be hidden here; use `# noqa: S###` at the line. `verify` is not affected."""
+
+    paths: list[str] = Field(
+        default_factory=list,
+        description="Files or globs left out of the agentic review and non-security lint results.",
+    )
+    rules: list[str] = Field(
+        default_factory=list,
+        description="Ruff rule codes or prefixes dropped from lint results (e.g. E501, D). `S*` is rejected.",
+    )
 
 
 class AgenticReviewConfig(BaseModel):
@@ -74,6 +162,7 @@ class AgenticReviewConfig(BaseModel):
 class ReviewConfig(BaseModel):
     lint: LintReviewConfig = LintReviewConfig()
     agentic: AgenticReviewConfig = AgenticReviewConfig()
+    ignore: ReviewIgnoreConfig = ReviewIgnoreConfig()
 
 
 class PrePushHookConfig(BaseModel):
@@ -133,6 +222,12 @@ class DeterministicValidationConfig(BaseModel):
         default=4,
         description="Max scanner subprocesses run concurrently in the "
         "validation graph's execute node.",
+    )
+    scanners: list[Literal["ruff", "semgrep", "osv-scanner"]] | None = Field(
+        default=None,
+        description="Optional scanners to run; unset runs all. A scanner left out is "
+        "reported as not run (scanner health), never as a clean result. The secret "
+        "scan (betterleaks) and the path check are mandatory and cannot be disabled.",
     )
     betterleaks_live_validation: bool = Field(
         default=False,
@@ -213,6 +308,9 @@ class GitScribeConfig(BaseModel):
     risk_classifier: RiskClassifierConfig = RiskClassifierConfig()
     failure_handling: FailureHandlingConfig = FailureHandlingConfig()
     embedding: EmbeddingConfig = EmbeddingConfig()
+    egress: EgressConfig = EgressConfig()
+    index: IndexConfig = IndexConfig()
+    commit_message: CommitMessageConfig = CommitMessageConfig()
     merge_preview: MergePreviewConfig = MergePreviewConfig()
     review: ReviewConfig = ReviewConfig()
     hooks: HooksConfig = HooksConfig()
