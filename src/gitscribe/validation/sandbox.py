@@ -61,7 +61,6 @@ import os
 import platform
 import shutil
 import signal
-import subprocess
 import sys
 import time
 import urllib.request
@@ -72,6 +71,7 @@ import typer
 
 from gitscribe.cli import app
 from gitscribe.config_locator import find_config_path
+from gitscribe.core import proc
 from gitscribe.validation.config import load_validation_config
 
 try:
@@ -171,28 +171,27 @@ def _verify_or_record(key: str, path: Path) -> None:
 
 
 def _download(url: str, dest: Path, label: str) -> None:
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_suffix(dest.suffix + ".part")
+    """Fetch through the egress gateway (consent, offline switch, ledger, atomic
+    write). The hash is not known up front: callers pin it with
+    `_verify_or_record` (trust on first use)."""
+    from gitscribe.core import egress_gateway
 
     typer.echo(f"downloading {label} from {url}")
 
-    def _report(block_num: int, block_size: int, total_size: int) -> None:
-        if total_size <= 0:
+    def _report(done: int, total: int) -> None:
+        if total <= 0:
             return
-        pct = min(100, block_num * block_size * 100 // total_size)
+        pct = min(100, done * 100 // total)
         print(f"\r  {label}: {pct}%", end="", file=sys.stderr, flush=True)
 
     try:
-        urllib.request.urlretrieve(url, tmp, reporthook=_report)  # noqa: S310 - pinned/registry URLs only
-    except Exception as exc:
-        tmp.unlink(missing_ok=True)
+        egress_gateway.fetch_to_file(url, dest, purpose=label, progress=_report)
+    except egress_gateway.EgressDenied as exc:
+        raise SandboxError(f"download of {label} refused: {exc}") from exc
+    except egress_gateway.DownloadError as exc:
         raise SandboxError(f"failed to download {label}: {exc}") from exc
     finally:
         print(file=sys.stderr)
-
-    # Atomic rename: a process killed mid-download leaves only a .part file
-    # behind, never a truncated file at the real destination.
-    tmp.rename(dest)
 
 
 # --- llama.cpp detection (install is out of scope, see module docstring) ---
@@ -371,16 +370,18 @@ def start_server(
 
     typer.echo(f"starting: {' '.join(args)}")
     with log_file.open("ab") as log_fh:
-        proc = subprocess.Popen(  # noqa: S603
+        # Detached; environment scrubbed so the API key never reaches the model
+        # server. Library-path/HOME variables are kept for the llama.cpp runtime.
+        server = proc.spawn(
             args,
+            env=proc.base_env(("HOME", "USERPROFILE", "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH", "LANG", "LC_ALL", "TMPDIR")),
             stdout=log_fh,
-            stderr=subprocess.STDOUT,
-            start_new_session=True,  # detach from this process group
+            stderr=proc.STDOUT,
         )
-    PID_FILE.write_text(str(proc.pid))
+    PID_FILE.write_text(str(server.pid))
 
     if _wait_healthy(port, timeout_s=60):
-        typer.echo(f"started (pid {proc.pid}), listening on 127.0.0.1:{port}, logs: {log_file}")
+        typer.echo(f"started (pid {server.pid}), listening on 127.0.0.1:{port}, logs: {log_file}")
     else:
         typer.echo(f"startup failed or timed out — see {log_file}", err=True)
         raise typer.Exit(1)

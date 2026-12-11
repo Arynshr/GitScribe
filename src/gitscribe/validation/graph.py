@@ -40,6 +40,7 @@ from gitscribe.validation.analysis.registry import build_default_registry
 from gitscribe.validation.deterministic import (
     BUNDLE,
     DETERMINISTIC_RUNNERS,
+    OPTIONAL_SCANNERS,
     DeterministicAnalysisError,
 )
 from gitscribe.validation.events import Emitter, emit
@@ -158,7 +159,13 @@ def plan_node(state: ValidationState, cfg: dict, emitter: Emitter | None = None)
         )
     ]
     if cfg.get("deterministic", {}).get("enabled", True) and static_files:
-        candidates += [(name, static_files, False, "static-mode files") for name in BUNDLE]
+        allowed = cfg.get("deterministic", {}).get("scanners")
+        for name in BUNDLE:
+            if allowed is not None and name in OPTIONAL_SCANNERS and name not in allowed:
+                # not run by choice: shown in scanner health, not an error and never "clean"
+                health[name] = "disabled by validation.deterministic.scanners"
+                continue
+            candidates.append((name, static_files, False, "static-mode files"))
 
     for name, files, required, reason in candidates:
         reg = registry.get(name)  # None for the in-process path check

@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
 import yaml
 from pydantic import ValidationError
 
 from gitscribe.config_locator import find_config_path
+from gitscribe.core import proc
 from gitscribe.core.config_schema import DEFAULT_MODE, VALID_MODES, ValidationConfig
 
 # Re-exported for backward compatibility: other modules (e.g.
@@ -54,18 +54,12 @@ def _read_config_text(path: Path, ref: str | None) -> str:
 
     rel = path.relative_to(root)
 
-    try:
-        result = subprocess.run(
-            ["git", "show", f"{ref}:{rel.as_posix()}"],
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except FileNotFoundError as exc:
-        raise RuntimeError("git is required to resolve config.yaml at a ref") from exc
+    result = proc.run(["git", "show", f"{ref}:{rel.as_posix()}"], cwd=root, timeout=30)
 
-    if result.returncode == 0:
+    if result.status == "not_found":
+        raise RuntimeError("git is required to resolve config.yaml at a ref")
+
+    if result.ok:
         return result.stdout
 
     # config.yaml didn't exist at that ref (e.g. it's new in this change,
@@ -75,6 +69,13 @@ def _read_config_text(path: Path, ref: str | None) -> str:
         raise RuntimeError(f"config file not found at {ref} or in working tree: {path}")
 
     return path.read_text(encoding="utf-8")
+
+
+def _is_discovered_repo_config(path: Path) -> bool:
+    try:
+        return path.resolve() == Path(find_config_path()).resolve()
+    except OSError:
+        return False
 
 
 def load_validation_config(path: str | None = None, ref: str | None = None) -> dict:
@@ -97,6 +98,14 @@ def load_validation_config(path: str | None = None, ref: str | None = None) -> d
 
     raw_text = _read_config_text(config_path, ref)
     raw = yaml.safe_load(raw_text) or {}
+
+    # security.md section 5: the discovered repo-level config cannot set the local
+    # AI endpoint, live-validation egress or remote semgrep rules (ADR 0006).
+    # An explicitly passed other file (tests, tooling) is the caller's choice.
+    if _is_discovered_repo_config(config_path):
+        from gitscribe.core import config_trust
+
+        raw = config_trust.apply_trust(raw, config_path).raw
     section = raw.get("validation", {})
 
     if not isinstance(section, dict):

@@ -237,6 +237,10 @@ DETERMINISTIC_RUNNERS: dict[str, Runner] = {
 # unconditionally, outside the mode split.
 BUNDLE: tuple[str, ...] = ("gitscribe-path-check", "ruff", "semgrep", "osv-scanner")
 
+# The part of BUNDLE a config may switch off (`validation.deterministic.scanners`).
+# The path check and Betterleaks are mandatory.
+OPTIONAL_SCANNERS: tuple[str, ...] = ("ruff", "semgrep", "osv-scanner")
+
 
 def run_deterministic(
     context: ChangeContext,

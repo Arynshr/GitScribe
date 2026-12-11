@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 import time
 from collections.abc import Callable
@@ -9,6 +8,9 @@ from pathlib import Path
 
 import typer
 from rich.console import Console
+
+from gitscribe.core import proc
+from gitscribe.exit_codes import ExitCode
 
 from gitscribe.cli import app
 from gitscribe.config_locator import find_config_path
@@ -51,21 +53,9 @@ from gitscribe.validation.sarif import to_sarif
 
 
 def _default_new_branch_base() -> str:
-    result = subprocess.run(
-        [
-            "git",
-            "symbolic-ref",
-            "refs/remotes/origin/HEAD",
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = proc.run(["git", "symbolic-ref", "refs/remotes/origin/HEAD"], timeout=30)
 
-    if (
-        result.returncode == 0
-        and result.stdout.strip()
-    ):
+    if result.ok and result.stdout.strip():
         return result.stdout.strip().replace(
             "refs/remotes/",
             "",
@@ -654,7 +644,7 @@ def register_verify_command(
             typer.echo(f"SARIF report written to {sarif}")
 
         if final.status != "PASS":
-            raise typer.Exit(1)
+            raise typer.Exit(int(ExitCode.POLICY_BLOCK))
 
 
 register_verify_command(app)

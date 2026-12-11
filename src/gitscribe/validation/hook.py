@@ -15,7 +15,7 @@ from gitscribe.core import proc
 # installs. With it, _install_hook() can tell "installed, current" apart
 # from "installed, stale" and re-append the corrected command instead of
 # treating the stale hook as done.
-HOOK_VERSION = 3
+HOOK_VERSION = 4
 
 PRE_PUSH_VERIFY_CALL = "gitscribe verify --pre-push --sandboxed"
 PRE_MERGE_VERIFY_CALL = "gitscribe verify --pre-merge --sandboxed"
@@ -28,11 +28,37 @@ def _version_marker(version: int = HOOK_VERSION) -> str:
 
 
 # Fail-open guard (hardline 4): the real hook body re-runs itself under a
-# wall-clock bound; infrastructure failures (timeout, killed, not executable,
-# not found) warn and exit 0, only the tool's own non-zero verdicts block.
+# wall-clock bound. Only exit 10 (ExitCode.POLICY_BLOCK: a configured policy
+# verdict) blocks; every other non-zero exit (timeout, killed, not found,
+# crash, bad config, exit 1) is an infrastructure error: warn and exit 0.
 # stdin is forwarded via fd 3 (a plain `<&0` on an async command would dup the
 # shell's default /dev/null): `gitscribe verify --pre-push` reads ref updates from it.
 _FAIL_OPEN_GUARD = """if [ -z "${GITSCRIBE_HOOK_INNER:-}" ]; then
+  exec 3<&0
+  GITSCRIBE_HOOK_INNER=1 "$0" "$@" <&3 3<&- &
+  gs_pid=$!
+  exec 3<&-
+  ( sleep "${GITSCRIBE_HOOK_TIMEOUT:-60}" && kill -TERM "$gs_pid" ) >/dev/null 2>&1 &
+  gs_wd=$!
+  wait "$gs_pid"
+  gs_rc=$?
+  kill "$gs_wd" >/dev/null 2>&1 || true
+  case "$gs_rc" in
+    0) exit 0 ;;
+    10) exit 10 ;;
+    *)
+      echo "gitscribe: hook infrastructure error (exit $gs_rc); not blocking" >&2
+      exit 0 ;;
+  esac
+fi"""
+
+# Hook bodies run each GitScribe command and stop only on a policy block (10);
+# any other failure of the risk check must not skip the verify call after it.
+_ALLOW_POLICY = "|| { [ $? -eq 10 ] && exit 10; }"
+
+# The guard shipped in hook version 3 (blocked on any exit not in the infra list).
+# Kept verbatim so installed v3 hooks can be upgraded in place.
+_GUARD_V3 = """if [ -z "${GITSCRIBE_HOOK_INNER:-}" ]; then
   exec 3<&0
   GITSCRIBE_HOOK_INNER=1 "$0" "$@" <&3 3<&- &
   gs_pid=$!
@@ -54,9 +80,9 @@ fi"""
 PRE_PUSH_HOOK_TEXT = f"""#!/bin/sh
 {_version_marker()}
 {_FAIL_OPEN_GUARD}
-set -eu
+set -u
 command -v gitscribe >/dev/null 2>&1 || {{ echo "gitscribe: not on PATH; skipping hook" >&2; exit 0; }}
-gitscribe pre-push
+gitscribe pre-push {_ALLOW_POLICY}
 {PRE_PUSH_VERIFY_CALL}
 exit $?
 """
@@ -67,10 +93,37 @@ PRE_MERGE_HOOK_TEXT = f"""#!/usr/bin/env bash
 set -uo pipefail
 command -v gitscribe >/dev/null 2>&1 || exit 0
 [ -f .git/MERGE_HEAD ] || exit 0
-gitscribe merge-check
+gitscribe merge-check {_ALLOW_POLICY}
 {PRE_MERGE_VERIFY_CALL}
 exit $?
 """
+
+POST_MERGE_HOOK_TEXT = f"""#!/usr/bin/env bash
+{_version_marker()}
+{_FAIL_OPEN_GUARD}
+set -uo pipefail
+command -v gitscribe >/dev/null 2>&1 || exit 0
+gitscribe post-merge --ff="$1"
+exit 0
+"""
+
+COMMIT_MSG_HOOK_TEXT = f"""#!/usr/bin/env bash
+{_version_marker()}
+{_FAIL_OPEN_GUARD}
+set -uo pipefail
+command -v gitscribe >/dev/null 2>&1 || exit 0
+gitscribe commit-msg "$1"
+exit $?
+"""
+
+# What `gitscribe init` installs (src/gitscribe/hooks/<name>.sh is a checked-in copy;
+# tests/harness/test_hook_templates.py fails if the two drift).
+INIT_HOOK_TEXTS = {
+    "pre-push": PRE_PUSH_HOOK_TEXT,
+    "pre-merge-commit": PRE_MERGE_HOOK_TEXT,
+    "post-merge": POST_MERGE_HOOK_TEXT,
+    "commit-msg": COMMIT_MSG_HOOK_TEXT,
+}
 
 # Backward-compat alias for any existing callers/imports of the old name.
 HOOK_TEXT = PRE_PUSH_HOOK_TEXT
@@ -104,6 +157,19 @@ def _installed_version(existing: str) -> int | None:
     return None
 
 
+def _upgrade_v3(existing: str) -> str | None:
+    """Patch a hook installed at version 3 to the version-4 exit-code policy,
+    preserving any other content in the file. None if it isn't a v3 GitScribe hook."""
+    if _GUARD_V3 not in existing:
+        return None
+    out = existing.replace(_GUARD_V3, _FAIL_OPEN_GUARD)
+    out = out.replace(_version_marker(3), _version_marker(HOOK_VERSION))
+    out = out.replace("\nset -eu\n", "\nset -u\n")
+    for command in ("gitscribe pre-push", "gitscribe merge-check"):
+        out = out.replace(f"\n{command}\n", f"\n{command} {_ALLOW_POLICY}\n")
+    return out
+
+
 def _install_hook(
     hook_name: str,
     hook_text: str,
@@ -117,6 +183,12 @@ def _install_hook(
     if hook.exists():
         existing = hook.read_text(encoding="utf-8")
         installed_version = _installed_version(existing)
+
+        if installed_version == 3 and (upgraded := _upgrade_v3(existing)) is not None:
+            hook.write_text(upgraded, encoding="utf-8")
+            if os.name == "posix":
+                hook.chmod(hook.stat().st_mode | stat.S_IEXEC)
+            return "upgraded (exit-code policy v4)"
 
         if verify_call in existing and installed_version == HOOK_VERSION:
             return "already installed (current)"
@@ -196,7 +268,7 @@ def _uninstall_hook(
         if line.strip()
         and not line.strip().startswith("#!")
         and line.strip()
-        not in ("exit $?", "set -eu", "set -uo pipefail", "[ -f .git/MERGE_HEAD ] || exit 0")
+        not in ("exit $?", "set -eu", "set -u", "set -uo pipefail", "[ -f .git/MERGE_HEAD ] || exit 0")
         and not line.strip().startswith("command -v gitscribe")
     ]
 
