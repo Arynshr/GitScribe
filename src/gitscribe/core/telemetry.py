@@ -5,11 +5,13 @@ Structured logging for LLM calls: token usage + latency.
 import logging
 from contextlib import contextmanager
 from datetime import UTC, datetime
-from pathlib import Path
 
 from pydantic import BaseModel
 
-LOG_PATH = Path.cwd() / "Storage" / "logs" / "llm_calls.jsonl"
+from gitscribe.core import paths
+
+# Per-repo state dir outside the repository (ADR 0008).
+LOG_PATH = paths.state_file("logs", "llm_calls.jsonl")
 
 # General-purpose library logger for non-LLM diagnostics (e.g. parser.py
 # skipping an unparseable file). Separate from _file_logger below, which is
@@ -27,7 +29,7 @@ _file_logger.propagate = False
 def _ensure_file_handler() -> None:
     if _file_logger.handlers:
         return
-    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    paths.ensure_private_dir(LOG_PATH.parent)
     handler = logging.FileHandler(LOG_PATH)
     handler.setFormatter(logging.Formatter("%(message)s"))
     _file_logger.addHandler(handler)

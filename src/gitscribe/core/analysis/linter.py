@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import json
 import os
-import subprocess
 
 from pydantic import BaseModel
 
+from gitscribe.core import proc
 from gitscribe.core.indexer.index_store import _get_connection
 
 
@@ -42,14 +42,16 @@ class RuffError(RuntimeError):
     errors'. Previously this was swallowed and reported as 'no findings'."""
 
 
-def _ruff(args: list[str]) -> subprocess.CompletedProcess:
-    try:
-        return subprocess.run(["ruff", *args], capture_output=True, text=True)
-    except FileNotFoundError as e:
+def _ruff(args: list[str]) -> proc.ProcResult:
+    result = proc.run(["ruff", *args], timeout=300)
+    if result.status == "not_found":
         raise RuffNotFoundError(
             "`ruff` not found on PATH. It's a project dependency - "
             "install it with `pip install ruff` or reinstall gitscribe."
-        ) from e
+        )
+    if result.status == "timeout":
+        raise RuffError("ruff did not finish within 300s")
+    return result
 
 
 def run_ruff(repo_root: str = ".", paths: list[str] | None = None) -> list[LintFinding]:
