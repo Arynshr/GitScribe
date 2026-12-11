@@ -57,3 +57,9 @@ CREATE TABLE IF NOT EXISTS review_findings (
 );
 CREATE INDEX IF NOT EXISTS idx_review_findings_symbol ON review_findings(symbol_id);
 CREATE INDEX IF NOT EXISTS idx_review_findings_source ON review_findings(source);
+
+-- Index coverage (Batch C): scope, completeness and why it is partial. v2.
+CREATE TABLE IF NOT EXISTS index_meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);

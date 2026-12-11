@@ -5,6 +5,7 @@ pattern — not raw dicts across the public boundary.
 
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 import time
@@ -14,7 +15,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from gitscribe.core.indexer import merkle
+from gitscribe.core.indexer import merkle, scope as index_scope
 from gitscribe.core.indexer.embedder import (
     MODEL_NAME,
     EmbeddingsUnavailable,
@@ -23,6 +24,7 @@ from gitscribe.core.indexer.embedder import (
     embed_symbols,
     vector_to_blob,
 )
+from gitscribe.core import paths
 from gitscribe.core.indexer.graph_builder import SymbolResolver, build_edges
 from gitscribe.core.indexer.merkle import IndexRunResult
 from gitscribe.core.indexer.parser import discover_python_files, parse_file
@@ -30,7 +32,9 @@ from gitscribe.core.progress import phase, progress
 from gitscribe.core.telemetry import logger
 from gitscribe.events import Emitter
 
-INDEX_DB_PATH = Path.cwd() / "Storage" / "gitscribe_index.db"
+# Per-repo state dir outside the repository (ADR 0008). The index is derived and
+# rebuildable, so a legacy `Storage/` index is not migrated.
+INDEX_DB_PATH = paths.state_file("gitscribe_index.db")
 SCHEMA_PATH = Path(__file__).parent / "schema.sql"
 
 Direction = Literal["caller", "callee"]
@@ -55,8 +59,9 @@ class BlastRadiusResult(BaseModel):
 
 
 def _get_connection() -> sqlite3.Connection:
-    INDEX_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    paths.ensure_private_dir(INDEX_DB_PATH.parent)
     conn = sqlite3.connect(INDEX_DB_PATH)
+    paths.secure_file(INDEX_DB_PATH)
     conn.row_factory = sqlite3.Row
     previous_version = _check_schema_version(conn)
     conn.execute("PRAGMA foreign_keys = ON")
@@ -71,7 +76,7 @@ def _get_connection() -> sqlite3.Connection:
 
 # Bump together with a migration in merkle.ensure_migrated (or a successor) whenever
 # schema.sql changes shape. 0 = database created before versioning existed.
-INDEX_SCHEMA_VERSION = 1
+INDEX_SCHEMA_VERSION = 2  # v2: additive `index_meta` table (coverage); no data migration
 
 
 class IndexSchemaError(RuntimeError):
@@ -311,6 +316,61 @@ def _scope_predicate(paths: list[str]):
     return in_scope
 
 
+def _db_bytes() -> int:
+    total = 0
+    for suffix in ("", "-wal"):
+        try:
+            total += Path(str(INDEX_DB_PATH) + suffix).stat().st_size
+        except OSError:
+            pass
+    return total
+
+
+def _read_coverage(conn: sqlite3.Connection) -> index_scope.Coverage:
+    rows = dict(conn.execute("SELECT key, value FROM index_meta").fetchall())
+    try:
+        return index_scope.Coverage(
+            status=rows.get("status", "complete"),
+            partial_reasons=json.loads(rows.get("partial_reasons", "[]")),
+            include=json.loads(rows.get("include", "[]")),
+            exclude=json.loads(rows.get("exclude", "[]")),
+        )
+    except (json.JSONDecodeError, TypeError):
+        return index_scope.Coverage()
+
+
+def _write_coverage(conn: sqlite3.Connection, scope: index_scope.IndexScope, reasons: list[str]) -> None:
+    values = {
+        "status": "partial" if reasons else "complete",
+        "partial_reasons": json.dumps(reasons),
+        "include": json.dumps(list(scope.include)),
+        "exclude": json.dumps(list(scope.exclude)),
+    }
+    for key, value in values.items():
+        conn.execute(
+            "INSERT INTO index_meta (key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            (key, value),
+        )
+    conn.commit()
+
+
+def coverage() -> index_scope.Coverage:
+    """What the index covers (scope) and whether it is complete. Public API, additive."""
+    conn = _get_connection()
+    try:
+        return _read_coverage(conn)
+    finally:
+        conn.close()
+
+
+def _merge_reasons(new: list[str], carried: list[str]) -> list[str]:
+    """Union keyed by the limit name (text before ' ('); the new text wins."""
+    merged = {r.split(" (")[0]: r for r in carried}
+    merged.update({r.split(" (")[0]: r for r in new})
+    return [merged[k] for k in sorted(merged)]
+
+
 def reindex(
     repo_root: str,
     cfg: dict,
@@ -321,15 +381,30 @@ def reindex(
     """`paths` limits the run to those files/folders. Everything outside the
     scope is left untouched (never treated as removed), and a scoped run is
     recorded with a `scoped:` root hash so it can't make a later full run
-    wrongly skip itself."""
+    wrongly skip itself.
+
+    `cfg["index"]` (Batch C) narrows what is indexed (include/exclude) and
+    bounds its size (max_files / max_symbols / max_db_mb / max_embed_symbols).
+    A limit that is hit never truncates silently: the result is `partial` with
+    the reasons, stored in `index_meta` and reported by `coverage()`. A
+    partial run records a `partial:` root hash so it is never mistaken for a
+    complete one. A full run drops files that fell out of the scope or cap."""
     start = time.perf_counter()
     conn = _get_connection()
     init_schema()
     merkle.ensure_migrated(conn)
     in_scope = _scope_predicate(paths) if paths else None
+    scope, limits = index_scope.from_config(cfg)
+    stored = _read_coverage(conn)
+    reasons: list[str] = []
 
     with phase(emitter, "discover") as info:
-        files = [f for f in discover_python_files(repo_root) if in_scope is None or in_scope(f)]
+        found = [f for f in discover_python_files(repo_root) if index_scope.allows(f, repo_root, scope)]
+        files, dropped = index_scope.apply_file_cap(
+            [f for f in found if in_scope is None or in_scope(f)], limits.max_files
+        )
+        if dropped:
+            reasons.append(f"max_files ({limits.max_files}): {dropped} file(s) not indexed")
         info["files"] = len(files)
 
     with phase(emitter, "hash"):
@@ -340,7 +415,14 @@ def reindex(
 
     if not force and in_scope is None and merkle.get_last_root_hash(conn) == root_hash:
         conn.close()
-        return IndexRunResult(files_changed=0, files_skipped=len(files), duration_s=0.0, skipped_entirely=True)
+        return IndexRunResult(
+            files_changed=0,
+            files_skipped=len(files),
+            duration_s=0.0,
+            skipped_entirely=True,
+            partial=stored.is_partial,
+            partial_reasons=stored.partial_reasons,
+        )
 
     diff = merkle.diff_against_stored(conn, current, in_scope)
     if force:
@@ -348,16 +430,28 @@ def reindex(
 
     if in_scope and diff.is_empty:
         conn.close()
-        return IndexRunResult(files_changed=0, files_skipped=len(files), duration_s=0.0, skipped_entirely=True)
+        return IndexRunResult(
+            files_changed=0,
+            files_skipped=len(files),
+            duration_s=0.0,
+            skipped_entirely=True,
+            partial=stored.is_partial,
+            partial_reasons=stored.partial_reasons,
+        )
 
     # sorted: symbol ids must not depend on set iteration order
     touched = sorted(diff.touched)
     _delete_symbols_for_files(conn, diff.touched | diff.removed)
 
+    base_symbols = conn.execute("SELECT COUNT(*) FROM symbols").fetchone()[0]
+    deferred: list[str] = []
     new_symbols_with_ids: list[tuple[int, object]] = []
     with phase(emitter, "parse") as info:
         for i, path in enumerate(touched, 1):
             progress(emitter, "parse", i, len(touched), path)
+            if limits.max_symbols is not None and base_symbols + len(new_symbols_with_ids) >= limits.max_symbols:
+                deferred.append(path)  # checked per file; not hashed, so the next run retries it
+                continue
             try:
                 parsed = parse_file(path)
             except (SyntaxError, UnicodeDecodeError, ValueError) as exc:
@@ -371,7 +465,16 @@ def reindex(
                     (sym.name, sym.kind, sym.file, sym.lineno, sym.end_lineno, sym.parent, current[path]),
                 )
                 new_symbols_with_ids.append((cur.lastrowid, sym))
-        info["files"], info["symbols"] = len(touched), len(new_symbols_with_ids)
+        info["files"], info["symbols"] = len(touched) - len(deferred), len(new_symbols_with_ids)
+
+    if deferred:
+        reasons.append(f"max_symbols ({limits.max_symbols}): {len(deferred)} file(s) not parsed")
+        diff.changed.difference_update(deferred)
+        diff.added.difference_update(deferred)
+        # Their symbols were deleted above; drop any stored hash too, or an unchanged
+        # file (e.g. after --force) would look up to date and never be retried.
+        conn.executemany("DELETE FROM file_hashes WHERE path = ?", [(p,) for p in deferred])
+        conn.commit()
 
     if new_symbols_with_ids:
         with phase(emitter, "link") as info:
@@ -391,6 +494,11 @@ def reindex(
             info["edges"] = len(edges)
 
         embeddable = [(sid, sym) for sid, sym in new_symbols_with_ids if sym.kind in ("function", "class", "method")]
+        if embeddable:
+            existing = conn.execute("SELECT COUNT(*) FROM embeddings").fetchone()[0]
+            allowed, why = index_scope.embedding_allowance(len(embeddable), existing, _db_bytes(), limits)
+            reasons.extend(why)
+            embeddable = embeddable[:allowed]
         if embeddable:
             with phase(emitter, "embed") as info:
                 try:
@@ -412,14 +520,30 @@ def reindex(
                 conn.commit()
                 info["symbols"] = len(embeddable)
 
+    # Limits hit in earlier runs that this run did not revisit stay reported:
+    # embedding limits on a normal run, every limit on a --path run. `--force` starts clean.
+    if force:
+        carried: list[str] = []
+    elif in_scope:
+        carried = stored.partial_reasons
+    else:
+        carried = [r for r in stored.partial_reasons if r.startswith(("max_embed_symbols", "max_db_mb"))]
+    reasons = _merge_reasons(reasons, carried)
+    if reasons:
+        root_hash = f"partial:{root_hash}"
+
     with phase(emitter, "finalize"):
         _reresolve_unresolved_edges(conn)
         merkle.sync_file_hashes(conn, diff, current)
         merkle.record_run(conn, root_hash, files_changed=len(diff.touched), files_skipped=len(files) - len(diff.touched))
+        _write_coverage(conn, scope, reasons)
     conn.close()
 
     return IndexRunResult(
         files_changed=len(diff.touched),
         files_skipped=len(files) - len(diff.touched),
         duration_s=time.perf_counter() - start,
+        partial=bool(reasons),
+        partial_reasons=reasons,
+        files_deferred=len(deferred),
     )

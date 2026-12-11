@@ -37,6 +37,9 @@ class IndexRunResult:
     files_skipped: int
     duration_s: float
     skipped_entirely: bool = False
+    partial: bool = False
+    partial_reasons: list[str] = field(default_factory=list)
+    files_deferred: int = 0
 
 
 def leaf_hash(path: str) -> str:

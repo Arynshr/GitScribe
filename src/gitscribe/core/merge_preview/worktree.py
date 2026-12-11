@@ -8,11 +8,11 @@ from __future__ import annotations
 
 import logging
 import shutil
-import subprocess
 import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
+from gitscribe.core import proc
 from gitscribe.core.diff_parser import GitCommandError, _run_git
 from gitscribe.core.hooks import conflicted_files
 
@@ -45,12 +45,8 @@ def disposable_worktree(base_ref: str = "HEAD", cleanup: bool = True):
             logger.info("worktree_cleanup=false - leaving preview worktree at %s", tmp_dir)
             return
         logger.debug("removing disposable worktree at %s", tmp_dir)
-        result = subprocess.run(
-            ["git", "worktree", "remove", "--force", str(tmp_dir)],
-            capture_output=True,
-            text=True,
-        )
-        if result.returncode != 0:
+        result = proc.run(["git", "worktree", "remove", "--force", str(tmp_dir)], timeout=60)
+        if not result.ok:
             # Best-effort fallback: worktree metadata removal failed, but
             # don't leave a stray checkout on disk if we can help it.
             logger.warning(
@@ -69,13 +65,10 @@ def attempt_merge(worktree_path: Path, branch: str) -> list[str]:
     raised rather than silently treated as "clean".
     """
     logger.info("attempting merge of %r into worktree %s", branch, worktree_path)
-    result = subprocess.run(
-        ["git", "merge", "--no-commit", "--no-ff", branch],
-        capture_output=True,
-        text=True,
-        cwd=worktree_path,
+    result = proc.run(
+        ["git", "merge", "--no-commit", "--no-ff", "--", branch], cwd=worktree_path, timeout=120
     )
-    if result.returncode == 0:
+    if result.ok:
         logger.info("merge of %r is clean, no conflicts", branch)
         return []
 

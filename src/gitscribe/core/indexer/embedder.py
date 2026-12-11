@@ -8,9 +8,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-import tempfile
-import urllib.error
-import urllib.request
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -56,21 +53,16 @@ def _ensure_file(name: str, remote: str, expected: str) -> Path:
     destination = _model_dir() / name
     if destination.exists() and _sha256(destination) == expected:
         return destination
-    destination.parent.mkdir(parents=True, exist_ok=True)
+    from gitscribe.core import egress_gateway  # light, stdlib-only
+
     url = f"https://huggingface.co/{MODEL_REPO}/resolve/{MODEL_REVISION}/{remote}"
-    fd, temporary = tempfile.mkstemp(prefix=f".{name}.", dir=destination.parent)
     try:
-        with os.fdopen(fd, "wb") as output, urllib.request.urlopen(url, timeout=30) as response:
-            while chunk := response.read(1024 * 1024):
-                output.write(chunk)
-        temp_path = Path(temporary)
-        if _sha256(temp_path) != expected:
-            raise EmbeddingsUnavailable(f"checksum mismatch for {name}")
-        temp_path.replace(destination)
-    except (OSError, TimeoutError, urllib.error.URLError) as exc:
+        # Consent, offline switch, checksum and ledger live in the gateway.
+        egress_gateway.fetch_to_file(
+            url, destination, purpose=f"embedding model file {name}", expected_sha256=expected
+        )
+    except (egress_gateway.EgressDenied, egress_gateway.DownloadError) as exc:
         raise EmbeddingsUnavailable(f"ONNX model unavailable: {exc}") from exc
-    finally:
-        Path(temporary).unlink(missing_ok=True)
     return destination
 
 
