@@ -3,6 +3,181 @@
     {
       "outcome": "passed",
       "reason": "",
+      "test": "tests.harness.test_commit_policy::test_custom_type_drives_the_version_bump"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_commit_policy::test_custom_types_scopes_and_length"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_commit_policy::test_default_prompt_is_unchanged"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_commit_policy::test_defaults_accept_and_reject_like_before"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_commit_policy::test_prompt_reflects_the_policy"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_commit_policy::test_schema_rejects_bad_values"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_commit_policy::test_validate_message_uses_settings"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_command::test_get_and_explain"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_command::test_list_filters"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_command::test_list_shows_values_and_sources"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_command::test_scanner_allow_list_schema"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_command::test_set_list_accepts_comma_separated_and_yaml"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_command::test_set_rejects_invalid_values_without_writing"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_command::test_set_unknown_key_suggests"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_command::test_set_warns_when_the_repo_value_wins"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_command::test_set_writes_user_level_only_and_validates"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_command::test_unset_removes_and_prunes"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_command::test_user_only_keys_from_repo_are_reported_and_settable_at_user_level"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_command::test_validate_reports_errors_and_unknown_keys"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_trust::test_explicit_gitscribe_config_is_fully_trusted"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_trust::test_explicit_load_config_path_is_unchanged"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_trust::test_input_mapping_is_not_mutated"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_trust::test_load_config_ignores_hostile_repo_endpoint"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_trust::test_repo_config_may_be_absent_when_user_config_exists"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_trust::test_semgrep_config_only_local_relative_rulesets_allowed"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_trust::test_trust_env_restores_old_behaviour_for_trusted_repos"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_trust::test_user_level_values_win_for_sensitive_keys"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_trust::test_user_only_keys_are_stripped_and_reported"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_trust::test_validation_config_ignores_repo_ai_endpoint"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_view::test_classify_sources"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_view::test_flatten_get_set_unset"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_view::test_parse_value"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_view::test_suggest_close_matches"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_view::test_user_only_keys"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_config_view::test_write_user_is_private_and_roundtrips"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
       "test": "tests.harness.test_egress::test_allowed_paths[.env.example]"
     },
     {
@@ -103,6 +278,76 @@
     {
       "outcome": "passed",
       "reason": "",
+      "test": "tests.harness.test_egress_gateway::test_checksum_mismatch_leaves_nothing_behind"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress_gateway::test_download_refused_when_offline_even_with_consent"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress_gateway::test_download_refused_without_consent_and_logged_as_denied"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress_gateway::test_download_requires_https"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress_gateway::test_embedder_degrades_to_lexical_when_download_not_consented"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress_gateway::test_endpoint_policy_requires_tls_except_loopback"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress_gateway::test_ledger_never_holds_payload_text"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress_gateway::test_ledger_rotates"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress_gateway::test_llm_client_guards_and_logs_without_payload"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress_gateway::test_offline_blocks_llm_calls_via_env_and_config"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress_gateway::test_payload_bytes_counts_nested_text_only"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress_gateway::test_sandbox_download_goes_through_the_gateway"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress_gateway::test_size_cap_enforced"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_egress_gateway::test_verified_atomic_download_and_ledger"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
       "test": "tests.harness.test_embeddings_optional::test_index_builds_without_embeddings"
     },
     {
@@ -124,6 +369,16 @@
       "outcome": "passed",
       "reason": "",
       "test": "tests.harness.test_embeddings_optional::test_search_falls_back_to_lexical"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_exit_codes::test_policy_block_is_outside_the_shell_signal_and_not_found_ranges"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_exit_codes::test_values_are_frozen"
     },
     {
       "outcome": "passed",
@@ -221,6 +476,71 @@
       "test": "tests.harness.test_git_fixtures::test_unusable_range_raises_typed_error[shallow_multi]"
     },
     {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hook_templates::test_hook_scripts_parse[commit-msg]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hook_templates::test_hook_scripts_parse[post-merge]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hook_templates::test_hook_scripts_parse[pre-merge-commit]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hook_templates::test_hook_scripts_parse[pre-push]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hook_templates::test_hooks_carry_fail_open_guard_and_current_version[commit-msg]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hook_templates::test_hooks_carry_fail_open_guard_and_current_version[post-merge]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hook_templates::test_hooks_carry_fail_open_guard_and_current_version[pre-merge-commit]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hook_templates::test_hooks_carry_fail_open_guard_and_current_version[pre-push]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hook_templates::test_static_hook_matches_template[commit-msg]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hook_templates::test_static_hook_matches_template[post-merge]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hook_templates::test_static_hook_matches_template[pre-merge-commit]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hook_templates::test_static_hook_matches_template[pre-push]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hooks_real::test_failed_risk_check_does_not_skip_verify"
+    },
+    {
       "outcome": "xfail",
       "reason": "H13: installer refuses instead of chaining into an existing foreign hook (security R5)",
       "test": "tests.harness.test_hooks_real::test_foreign_hook_is_chained"
@@ -229,6 +549,21 @@
       "outcome": "passed",
       "reason": "",
       "test": "tests.harness.test_hooks_real::test_foreign_hook_is_never_overwritten"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hooks_real::test_generic_failure_exit_does_not_block[1]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hooks_real::test_generic_failure_exit_does_not_block[2]"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hooks_real::test_generic_failure_exit_does_not_block[3]"
     },
     {
       "outcome": "passed",
@@ -274,6 +609,11 @@
       "outcome": "passed",
       "reason": "",
       "test": "tests.harness.test_hooks_real::test_uninstall_keeps_other_hook_content"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_hooks_real::test_v3_hook_is_upgraded_in_place_preserving_foreign_content"
     },
     {
       "outcome": "passed",
@@ -329,6 +669,66 @@
       "outcome": "passed",
       "reason": "",
       "test": "tests.harness.test_index_real::test_syntax_error_file_is_skipped"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_scope::test_allows_include_exclude_and_globs"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_scope::test_db_size_budget_stops_embedding"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_scope::test_embedding_allowance_reports_why"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_scope::test_embedding_limits_are_reported_and_carried_until_force"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_scope::test_file_cap_is_deterministic"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_scope::test_from_config_defaults_are_unlimited_and_unscoped"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_scope::test_max_files_makes_the_index_partial_not_silent"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_scope::test_max_symbols_defers_files_and_retries_them"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_scope::test_narrowing_scope_drops_out_of_scope_data"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_scope::test_path_scoped_run_keeps_earlier_partial_reasons"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_scope::test_schema_version_bumped_and_older_index_upgrades"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_index_scope::test_unrestricted_index_is_complete"
     },
     {
       "outcome": "passed",
@@ -399,6 +799,101 @@
       "outcome": "passed",
       "reason": "",
       "test": "tests.harness.test_packaging::test_every_package_data_pattern_matches_files"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_paths::test_distinct_repos_get_distinct_state"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_paths::test_env_override_used_as_is"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_paths::test_git_file_marks_a_worktree_root"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_paths::test_legacy_migration_copies_once_and_keeps_source"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_paths::test_memory_db_migrates_from_legacy_storage"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_paths::test_private_dir_and_file_modes"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_paths::test_state_dir_is_outside_the_repo_and_stable_across_subdirs"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_proc::test_argv_must_be_a_list_of_strings"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_proc::test_capture_and_statuses"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_proc::test_non_utf8_output_does_not_crash"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_proc::test_output_cap_is_enforced_while_reading"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_proc::test_run_inherit_and_spawn"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_proc::test_scrubbed_environment_drops_secrets"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_proc::test_stdin_is_passed"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_proc::test_timeout_kills_the_whole_tree"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_review_ignore::test_no_config_changes_nothing"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_review_ignore::test_paths_and_rules_filter_non_security_findings"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_review_ignore::test_schema_defaults"
+    },
+    {
+      "outcome": "passed",
+      "reason": "",
+      "test": "tests.harness.test_review_ignore::test_security_rules_in_the_ignore_list_are_rejected_with_a_warning"
     },
     {
       "outcome": "passed",
@@ -552,7 +1047,7 @@
   },
   "schema": 1,
   "summary": {
-    "passed": 108,
+    "passed": 207,
     "xfail": 1
   }
 }

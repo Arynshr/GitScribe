@@ -1,0 +1,5 @@
+# ADR 0008 — State outside the repository (accepted, implemented in Batch B)
+**Context.** Index, PR memory and the LLM log were written to `<cwd>/Storage/` (security.md R13, D6), so running from a subdirectory created a second state and a cloned repo could ship its own state.
+**Choice.** `core/paths.py`: `<user data dir>/gitscribe/repos/<repo-name>-<sha256(repo root)[:16]>/`, override `GITSCRIBE_STATE_DIR`. Repo root = nearest ancestor with `.git` (dir or file). Directories 0700, DB files 0600 on POSIX. PR memory is copied once from a legacy `Storage/gitscribe.db`; the derived index is rebuilt. Module constants `DB_PATH`, `INDEX_DB_PATH`, `LOG_PATH` keep their names (tests patch them) and are evaluated at import from the current directory.
+**Consequences.** One state per repo regardless of subdirectory. A tool serving several repos from one process needs the per-repo path computed at call time (Go daemon, P4). No purge command yet (security section 10).
+**Reversal.** Point the three constants back at `Storage/`.

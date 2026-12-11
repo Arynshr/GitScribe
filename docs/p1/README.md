@@ -39,8 +39,8 @@ Status "confirmed" = reproduced against real git/files with the code in the arch
 | H6 | pre-push hook exits 1 when `gitscribe` is not on PATH | hardline 4, security §9 | **fixed (P3)** | P3 |
 | H7 | hook has no wall-clock bound; hung tool wedges push | hardline 4, security §9 | **fixed (P3)** | P3 |
 | H8 | installer hardcodes `<root>/.git/hooks`; `NotADirectoryError` in worktrees/submodules | security R5 | **fixed (P3)** | P3 |
-| H9 | runner uses `os.getpgid`/`killpg` (POSIX-only) | portability | expected (Windows CI) | P2 |
-| H10 | runner env is PATH-only; no `SYSTEMROOT` on Windows | portability | expected (Windows CI) | P2 |
+| H9 | runner uses `os.getpgid`/`killpg` (POSIX-only) | portability | **code fixed, Windows unverified** (new-process-group + `taskkill /T /F`); POSIX behaviour checked locally; keep xfail until a Windows run | P2 |
+| H10 | runner env is PATH-only; no `SYSTEMROOT` on Windows | portability | **code fixed, Windows unverified** (allow-listed `SYSTEMROOT`, `SYSTEMDRIVE`, `PATHEXT`, `TEMP`, `TMP`, `COMSPEC`); keep xfail until a Windows run | P2 |
 | H11 | `.env.example` placeholder accepted as a real API key | security R12 | **fixed (P3)** | P0/P3 |
 | H12 | `base`/`head` interpolated into `base...head`: `--output=x` ref is parsed by git as an option and writes a file | security R2 | **fixed (P3)** | P3 (high) |
 | H13 | installer refuses (does not chain) a foreign hook | security R5 | confirmed | P3 |
@@ -52,7 +52,7 @@ Diff scope matches expectation on basic/detached/crlf/binary/symlink/submodule/w
 
 ## Not done / limits of this pass
 - Local full pytest, harness report, and golden baselines are complete. The 3-OS CI run has not yet been observed, so P1 exit is not claimed.
-- Windows is expected to expose H9/H10; those tests are `xfail` there.
+- H9/H10 have a code fix, but no Windows run has verified it; their tests remain `xfail` there.
 - Real-scanner coverage is ruff only; semgrep/osv-scanner/betterleaks need their binaries in CI (P2/P3 tool manager).
 - LLM provider faults are covered at the router level; a recorded/replayed provider layer waits for the egress gateway (P3).
 - No `verify` gate-decision goldens yet: needs the policy engine exercised on fixtures; add once baselines exist.

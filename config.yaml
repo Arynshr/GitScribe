@@ -1,5 +1,9 @@
+# Repo-level config: behaviour only. Endpoints, providers, egress and tag-pushing are
+# user-level (see docs/contracts/user-config.example.yaml, ADR 0006): a committed
+# config.yaml cannot set llm.provider/base_url, embedding.provider, egress.*,
+# validation.ai.provider/base_url/api_key_env, validation.deterministic.betterleaks_live_validation,
+# a remote semgrep_config, or hooks.post_merge.auto_tag/push_tag.
 llm:
-  provider: groq
   model: openai/gpt-oss-20b
   fallback_model: openai/gpt-oss-20b
   temperature: 0.2
@@ -32,9 +36,6 @@ hooks:
     block_on_risk: false
   merge_check:
     block_on_risk: false
-  post_merge:
-    auto_tag: false
-    push_tag: false
   commit_msg:
     enabled: true
 ignore_patterns:
@@ -51,16 +52,27 @@ validation:
   block_pr_generation: true
   deterministic:
     enabled: true
-    betterleaks_live_validation: true
   ai:
     enabled: true
-    provider: llamacpp
     model: qwen2.5-coder-3b-instruct-q4_k_m
-    base_url: http://127.0.0.1:8080
-    api_key_env: VALIDATION_API_KEY
     timeout_seconds: 120
     max_context_tokens: 20000
     max_output_tokens: 4096
     max_file_chars: 20000
     max_turns: 8
     total_timeout_seconds: 600
+
+# Optional settings (all off by default). Manage with `gitscribe config`.
+# index:                      # large repos: index only some subtrees, cap the size
+#   include: [src]
+#   exclude: ["**/generated/*"]
+#   max_files: 20000
+# commit_message:             # team commit policy for the commit-msg hook and generators
+#   types: [feat, fix, docs, chore, deploy]
+#   scopes: [api, ui]
+#   require_scope: false
+#   max_subject_length: 72
+# review:
+#   ignore:                   # security (S*) findings are never hidden by this
+#     paths: ["migrations/*"]
+#     rules: [E501]

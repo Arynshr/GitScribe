@@ -1,0 +1,26 @@
+# User-level GitScribe config (ADR 0006). Not committed to any repository.
+# Location: ~/.config/gitscribe/config.yaml (Linux/macOS, honours XDG_CONFIG_HOME)
+#           %APPDATA%\gitscribe\config.yaml (Windows)
+# or any file named by GITSCRIBE_CONFIG (then it is the only config file read).
+#
+# Only these keys are honoured exclusively from here; a repo's config.yaml cannot set them.
+llm:
+  provider: groq              # or openai, anthropic, ...
+  # base_url: https://example.com/v1   # https required; plain http only for 127.0.0.1/localhost
+embedding:
+  provider: local
+egress:
+  offline: false              # true = no hosted-model calls, no downloads (also GITSCRIBE_OFFLINE=1)
+  allow_downloads: false      # true = model/tool downloads without a prompt (also GITSCRIBE_ALLOW_DOWNLOADS=1)
+validation:
+  ai:
+    provider: llamacpp
+    base_url: http://127.0.0.1:8080
+    api_key_env: VALIDATION_API_KEY
+  deterministic:
+    betterleaks_live_validation: false   # true calls each credential's provider API
+    # semgrep_config: p/default          # a repo may only set a relative local ruleset path
+hooks:
+  post_merge:
+    auto_tag: false
+    push_tag: false

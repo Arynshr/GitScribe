@@ -122,6 +122,17 @@ gitscribe verify --list-scanners
 So you can run any command from a subdirectory and still use the root config. The file is validated on every run;
 an invalid value fails fast with the exact field.
 
+### User-level vs repo-level config (trust)
+
+A cloned repository is untrusted. Its `config.yaml` can tune behaviour (thresholds, ignore globs, enabled checks) but
+**cannot** set where code is sent or what runs. These keys are honoured only from your **user-level** config
+(`~/.config/gitscribe/config.yaml`, `%APPDATA%\gitscribe\config.yaml` on Windows) or a file named by `GITSCRIBE_CONFIG`:
+`llm.provider`, `llm.base_url`, `embedding.provider`, the `egress:` block, `validation.ai.provider|base_url|api_key_env`,
+`validation.deterministic.betterleaks_live_validation`, `hooks.post_merge.auto_tag|push_tag`, and any `semgrep_config`
+that is not a relative path inside the repo. A repo-level value is ignored with a warning naming the key. A copy-paste
+template is in `docs/contracts/user-config.example.yaml`. For a repo you fully trust, `export GITSCRIBE_TRUST_REPO_CONFIG=1`.
+Hosted-model endpoints must use `https` (plain `http` only for `127.0.0.1`/`localhost`).
+
 ### Minimal config
 
 ```yaml
@@ -194,16 +205,44 @@ ignore_patterns:                 # extra gitignore-style patterns excluded from 
 | `hooks.*` | see example above | | Per-hook behaviour. |
 | `validation` | `enabled`, `fail_closed`, `fail_on`, `block_secrets`, `block_new_vulnerabilities`, `block_pr_generation` | see example | The verification gate. |
 | `validation.deterministic` | `timeout_seconds`, `max_workers`, `semgrep_config`, `betterleaks_live_validation` | | Scanner execution. |
+| | `scanners` | unset (all) | Optional scanners to run: any of `ruff`, `semgrep`, `osv-scanner`. One left out shows as "disabled" in scanner health, never as clean. The secret scan and path check cannot be turned off. |
+| `index` | `include`, `exclude` | `[]`, `[]` | Subtrees (prefix or glob) to index. Empty `include` = whole repo. |
+| | `max_files`, `max_symbols`, `max_db_mb`, `max_embed_symbols` | unset | Size limits. A limit that is hit makes the index *partial* and says why; nothing is truncated silently. |
+| `commit_message` | `types`, `scopes`, `require_scope`, `max_subject_length` | built-in Conventional Commits | Policy for `commit-msg`, `commit` and `commit-message`. |
+| `review.ignore` | `paths`, `rules` | `[]`, `[]` | Leave files out of `review` and drop lint rules from `lint`/`review`. Security (`S*`) findings are never hidden. |
+| `egress` | `offline`, `allow_downloads` | `false`, `false` | User-level only. See "User-level vs repo-level config". |
 | `validation.ai` | `base_url`, `model`, `api_key_env`, `max_context_tokens`, `max_output_tokens` | | Local llama.cpp settings shared by `sandbox` and `review --sandboxed`. |
 | `validation.file_rules` | `[{path, mode}]` | `[]` | Retained for config compatibility; `verify` scans every selected file. |
 | top level | `ignore_patterns` | `[]` | Extra patterns excluded from every diff. |
+
+### Changing settings: `config`
+
+```bash
+gitscribe config list                      # every setting, its value and where it comes from (default / user / repo)
+gitscribe config list --section index      # one section; --changed shows only non-defaults; --json for scripts
+gitscribe config get commit_message.types
+gitscribe config set index.max_files 5000  # validated, written to your user-level file
+gitscribe config set index.include "src/api, src/core"
+gitscribe config unset index.max_files
+gitscribe config explain index.max_db_mb   # meaning, type, default, current value, who may set it
+gitscribe config validate                  # schema check + unknown keys; exit 1 if invalid
+gitscribe config path                      # the files in play
+```
+
+`set`/`unset` only write the user-level file (`~/.config/gitscribe/config.yaml`), which GitScribe owns, so a repo's
+commented `config.yaml` is never rewritten; edit that one by hand. A repo value takes precedence over your user-level
+value for ordinary keys (you get a warning); user-only keys can only live in the user-level file.
 
 ### Environment variables
 
 | Variable | Purpose |
 |---|---|
 | `API_KEY` | Your LLM provider key. Read from the environment or a local `.env`. `gitscribe init` can write it for you (file mode `600`). |
-| `GITSCRIBE_CONFIG` | Explicit path to `config.yaml`. |
+| `GITSCRIBE_CONFIG` | Explicit path to `config.yaml`; trusted as user-level and used as the only config file. |
+| `GITSCRIBE_TRUST_REPO_CONFIG` | `1` = honour user-only keys from this repo's `config.yaml` (repos you trust). |
+| `GITSCRIBE_OFFLINE` | `1` = no hosted-model calls and no downloads (same as `egress.offline: true`). |
+| `GITSCRIBE_ALLOW_DOWNLOADS` | `1` = allow model downloads without a prompt (hooks and CI never prompt). |
+| `GITSCRIBE_STATE_DIR` | Override the per-repo state directory (index, memory, logs, egress ledger). |
 | `VALIDATION_API_KEY` | Optional key for the local sandbox endpoint (name configurable via `validation.ai.api_key_env`). |
 | `GITSCRIBE_HOME` | Where the sandbox model and manifest are cached (default `~/.cache/gitscribe`). |
 | `GITSCRIBE_LLAMA_RUN_DIR` | Where the local `llama-server` PID/state is kept. |
@@ -324,7 +363,9 @@ gitscribe commit --path src/api -u         # also include new (untracked) files 
 - **Scope rule.** With `--path`, GitScribe commits **only** the changes under those paths. Other staged work stays
   staged. Without `--path` it uses what is already staged. The message describes exactly what gets committed.
 - **Conventional Commits.** Messages must satisfy the repo's `commit-msg` hook (`feat|fix|build|chore|ci|docs|style|refactor|perf|test`,
-  optional lowercase scope, optional `!`). An invalid message is never committed non-interactively.
+  optional lowercase scope, optional `!`). An invalid message is never committed non-interactively. Tailor the rules in
+  `config.yaml`: `commit_message.types`, `scopes` (allow-list), `require_scope`, `max_subject_length`. The generation
+  prompt, the hook and the version bump all follow them.
 - **Token budget.** The prompt contains the file stat summary plus the patch truncated to 12,000 characters, which
   keeps it inside small per-minute token limits.
 - **Non-interactive.** Without `--yes` (or `--dry-run`) a non-TTY session exits with an explanation instead of hanging.
@@ -355,6 +396,24 @@ gitscribe graph PaymentService --depth 3 --json
 - `query` retrieves symbols by ONNX similarity or lexical matching, expands over the graph, and (unless `--raw`/`--json`) asks the
   LLM to answer with citations as `name file:line`.
 - `graph` accepts exact or partial symbol names and lists ambiguous matches instead of guessing.
+
+**Large repositories: scope and limits.** Index only the subtrees you work in and cap the size:
+
+```bash
+gitscribe config set index.include "services/api, libs/core"
+gitscribe config set index.exclude "**/generated/*, **/test_*.py"
+gitscribe config set index.max_files 20000      # first N files by path
+gitscribe config set index.max_symbols 500000   # checked per file while parsing
+gitscribe config set index.max_db_mb 400        # stops embedding when the budget is used
+gitscribe config set index.max_embed_symbols 100000
+```
+
+- All limits are unset by default; set them from your own measurements (`gitscribe index --json` reports the stats).
+- A limit that is hit gives a **partial** index: `index` prints and returns `partial` with the reason, and `query`/`graph`
+  warn on stderr (their `--json` stdout is unchanged). Raise the limit and run `gitscribe index --force` to complete it.
+- Narrowing `include`/`exclude` removes the now out-of-scope files from the index on the next full `gitscribe index`
+  (a `--path` run never deletes anything outside its path). Call edges into code outside the scope stay unresolved.
+- The index records its scope and status in an `index_meta` table (index schema v2). An older GitScribe refuses a v2 index.
 
 ### Lint and review: `lint`, `review`
 
@@ -428,7 +487,8 @@ example *"nothing to verify: no changes in origin/main...HEAD (use --staged or -
 | `block_secrets` | any finding is secret-like, regardless of severity |
 | `fail_closed` | any scanner errored (so a broken scanner can never produce a false PASS) |
 
-Exit code is `0` on PASS and non-zero otherwise, so it drops straight into hooks and CI.
+Exit code is `0` on PASS and **`10` on a failed gate** (any other non-zero means the run itself failed), so it drops
+straight into hooks and CI. See `docs/contracts/exit-codes.md`.
 
 > A scanner that is not installed is reported as `unavailable`. Install `semgrep`, `osv-scanner` and `betterleaks`
 > to get full coverage. With `fail_closed: true`, a scanner error fails the gate.
@@ -460,8 +520,9 @@ gitscribe init --force                     # replace existing hooks (old ones ke
 | `post-merge` | records the merge in local memory | Optional auto-tagging (`post_merge.auto_tag`). |
 | `commit-msg` | Conventional Commits check | Skipped silently if `gitscribe` is not on `PATH`. |
 
-**Hooks fail open.** If a hook's own check can't run (no `origin/main`, expired reflog, model unreachable), it prints a
-warning and lets git continue. Only a genuine finding can block, and only if you configured it to. Override any hook
+**Hooks fail open.** If a hook's own check can't run (no `origin/main`, expired reflog, model unreachable, a crash, a
+bad config, `gitscribe` missing), it prints a warning and lets git continue; every hook is also time-bounded
+(`GITSCRIBE_HOOK_TIMEOUT`, default 60 s). Only exit code `10` (a configured policy verdict) blocks. Override any hook
 once with `--no-verify`.
 
 The `pre-push` hook requires `gitscribe` on `PATH` and runs the deterministic verification gate.
@@ -487,7 +548,7 @@ checksummed on first download and re-verified on every reuse.
 ```bash
 # gate a pull request
 gitscribe verify --base origin/main --head HEAD --sarif gitscribe.sarif --stream json > events.ndjson
-echo $?        # 0 = PASS
+echo $?        # 0 = PASS, 10 = gate failed (policy block), other = the run itself failed
 
 # machine-readable results from a service
 gitscribe index --stream json | tail -n1                 # {"type": "result", ...}
@@ -551,16 +612,19 @@ src/gitscribe/
 
 ## Data, storage and privacy
 
-Created **relative to the current directory** (so run from the repo root):
+Created in a **per-repo state directory outside the repository** (ADR 0008), keyed by the repo root:
+`<user data dir>/gitscribe/repos/<repo>-<hash>/` (Linux `~/.local/share`, macOS `~/Library/Application Support`,
+Windows `%LOCALAPPDATA%`). Override with `GITSCRIBE_STATE_DIR`. Directories are owner-only (0700) on POSIX.
 
-| Path | Contents |
+| File (inside the state dir) | Contents |
 |---|---|
-| `Storage/gitscribe.db` | Local memory (past PR descriptions) |
-| `Storage/gitscribe_index.db` | Code symbols, edges, embeddings, file hashes |
-| `Storage/logs/llm_calls.jsonl` | Per-call LLM timing/usage log |
+| `gitscribe.db` | Local memory (past PR descriptions); copied once from a legacy `Storage/gitscribe.db` |
+| `gitscribe_index.db` | Code symbols, edges, embeddings, file hashes (derived; rebuild with `gitscribe index --force`) |
+| `logs/llm_calls.jsonl` | Per-call LLM timing/usage log |
+| `egress_ledger.jsonl` | One line per outbound call or download: destination, byte count, time (no payloads) |
 | `~/.cache/gitscribe/` | Sandbox model weights and manifest |
 
-Add `Storage/` and `.env` to `.gitignore`.
+A legacy `Storage/` directory in the repo is no longer written and can be deleted. Keep `.env` in `.gitignore`.
 
 **What leaves your machine:** only the prompts for commands marked "Needs LLM" above, sent to the provider you
 configured with your key. The prompt contains the diff (truncated to a budget), file names, and retrieved
