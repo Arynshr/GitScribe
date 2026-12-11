@@ -142,7 +142,7 @@ def test_pre_push_still_blocks_on_genuine_high_risk(hook_env, monkeypatch) -> No
 
     result = runner.invoke(cli.app, ["pre-push"])
 
-    assert result.exit_code == 1 and "blocked" in result.output
+    assert result.exit_code == 10 and "blocked" in result.output
 
 
 def test_merge_check_does_not_block_when_its_own_check_crashes(hook_env, monkeypatch) -> None:

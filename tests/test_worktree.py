@@ -1,9 +1,10 @@
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
 from gitscribe.core.diff_parser import GitCommandError
+from gitscribe.core.proc import ProcResult
 from gitscribe.core.merge_preview.worktree import (
     WorktreeError,
     attempt_merge,
@@ -14,11 +15,7 @@ from gitscribe.core.merge_preview.worktree import (
 
 
 def _completed(returncode=0, stdout="", stderr=""):
-    result = MagicMock()
-    result.returncode = returncode
-    result.stdout = stdout
-    result.stderr = stderr
-    return result
+    return ProcResult("ok" if returncode == 0 else "nonzero", returncode, stdout, stderr, stderr)
 
 
 # --- disposable_worktree ---
@@ -28,7 +25,7 @@ def test_disposable_worktree_yields_path_and_cleans_up_on_success():
     with (
         patch("gitscribe.core.merge_preview.worktree._run_git") as mock_run_git,
         patch(
-            "gitscribe.core.merge_preview.worktree.subprocess.run", return_value=_completed(0)
+            "gitscribe.core.merge_preview.worktree.proc.run", return_value=_completed(0)
         ) as mock_run,
     ):
         with disposable_worktree("HEAD") as path:
@@ -44,7 +41,7 @@ def test_disposable_worktree_cleans_up_even_when_body_raises():
     with (
         patch("gitscribe.core.merge_preview.worktree._run_git"),
         patch(
-            "gitscribe.core.merge_preview.worktree.subprocess.run", return_value=_completed(0)
+            "gitscribe.core.merge_preview.worktree.proc.run", return_value=_completed(0)
         ) as mock_run,
     ):
         with pytest.raises(ValueError), disposable_worktree("HEAD"):
@@ -69,7 +66,7 @@ def test_disposable_worktree_creation_failure_raises_worktree_error_and_no_leak(
 def test_disposable_worktree_cleanup_false_skips_removal():
     with (
         patch("gitscribe.core.merge_preview.worktree._run_git"),
-        patch("gitscribe.core.merge_preview.worktree.subprocess.run") as mock_run,
+        patch("gitscribe.core.merge_preview.worktree.proc.run") as mock_run,
     ):
         with disposable_worktree("HEAD", cleanup=False) as path:
             assert isinstance(path, Path)
@@ -80,7 +77,7 @@ def test_disposable_worktree_falls_back_to_rmtree_when_remove_fails():
     with (
         patch("gitscribe.core.merge_preview.worktree._run_git") as mock_run_git,
         patch(
-            "gitscribe.core.merge_preview.worktree.subprocess.run",
+            "gitscribe.core.merge_preview.worktree.proc.run",
             return_value=_completed(1, stderr="locked"),
         ),
         patch("gitscribe.core.merge_preview.worktree.shutil.rmtree") as mock_rmtree,
@@ -97,14 +94,14 @@ def test_disposable_worktree_falls_back_to_rmtree_when_remove_fails():
 
 
 def test_attempt_merge_clean_returns_empty_list():
-    with patch("gitscribe.core.merge_preview.worktree.subprocess.run", return_value=_completed(0)):
+    with patch("gitscribe.core.merge_preview.worktree.proc.run", return_value=_completed(0)):
         result = attempt_merge(Path("/fake/worktree"), "feature/x")
     assert result == []
 
 
 def test_attempt_merge_conflict_returns_conflicted_files():
     with (
-        patch("gitscribe.core.merge_preview.worktree.subprocess.run", return_value=_completed(1)),
+        patch("gitscribe.core.merge_preview.worktree.proc.run", return_value=_completed(1)),
         patch(
             "gitscribe.core.merge_preview.worktree.conflicted_files", return_value=["a.py", "b.py"]
         ),
@@ -120,7 +117,7 @@ def test_attempt_merge_nonconflict_failure_raises_worktree_error():
     """
     with (
         patch(
-            "gitscribe.core.merge_preview.worktree.subprocess.run",
+            "gitscribe.core.merge_preview.worktree.proc.run",
             return_value=_completed(128, stderr="fatal: 'nonexistent' does not point to a commit"),
         ),
         patch("gitscribe.core.merge_preview.worktree.conflicted_files", return_value=[]),

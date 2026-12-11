@@ -65,6 +65,24 @@ def test_plan_skips_scanners_that_do_not_support_the_scope(
     assert out["errors"] == []
 
 
+def test_scanner_allow_list_keeps_mandatory_checks(
+    all_tools_present, make_state, make_change, base_cfg
+) -> None:
+    cfg = {
+        **base_cfg,
+        "deterministic": {**base_cfg["deterministic"], "scanners": ["ruff"]},
+    }
+    change = make_change(files=("a.py", "requirements.txt"))
+
+    out = plan_node(make_state(change, requested_mode="static"), cfg)
+
+    assert _ids(out) == {"betterleaks", "gitscribe-path-check", "ruff"}
+    assert out["errors"] == []
+    health = out["diagnostics"]["scanner_health"]
+    assert health["semgrep"] == "disabled by validation.deterministic.scanners"
+    assert health["osv-scanner"] == "disabled by validation.deterministic.scanners"
+
+
 def test_missing_binary_is_a_logged_error_not_a_crash(
     monkeypatch, make_state, make_change, base_cfg, caplog
 ) -> None:

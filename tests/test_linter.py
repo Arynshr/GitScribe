@@ -15,7 +15,7 @@ def fake_ruff_output(items):
     return json.dumps(items)
 
 
-@patch("gitscribe.core.analysis.linter.subprocess.run")
+@patch("gitscribe.core.analysis.linter.proc.run")
 def test_run_ruff_parses_findings(mock_run):
     mock_run.return_value = MagicMock(
         returncode=1,
@@ -38,7 +38,7 @@ def test_run_ruff_parses_findings(mock_run):
     assert findings[0].severity == "error"  # F-prefix -> error
 
 
-@patch("gitscribe.core.analysis.linter.subprocess.run")
+@patch("gitscribe.core.analysis.linter.proc.run")
 def test_run_ruff_warning_severity(mock_run):
     mock_run.return_value = MagicMock(
         returncode=1,
@@ -50,13 +50,13 @@ def test_run_ruff_warning_severity(mock_run):
     assert findings[0].severity == "warning"
 
 
-@patch("gitscribe.core.analysis.linter.subprocess.run")
+@patch("gitscribe.core.analysis.linter.proc.run")
 def test_run_ruff_empty_output(mock_run):
     mock_run.return_value = MagicMock(returncode=0, stdout="")
     assert run_ruff(".") == []
 
 
-@patch("gitscribe.core.analysis.linter.subprocess.run")
+@patch("gitscribe.core.analysis.linter.proc.run")
 def test_run_ruff_malformed_json_is_reported_not_swallowed(mock_run):
     # regression: this used to return [] and the CLI printed "no findings"
     mock_run.return_value = MagicMock(returncode=1, stdout="not json")
@@ -64,14 +64,14 @@ def test_run_ruff_malformed_json_is_reported_not_swallowed(mock_run):
         run_ruff(".")
 
 
-@patch("gitscribe.core.analysis.linter.subprocess.run")
+@patch("gitscribe.core.analysis.linter.proc.run")
 def test_run_ruff_crash_surfaces_stderr(mock_run):
     mock_run.return_value = MagicMock(returncode=2, stdout="", stderr="invalid config: bad key")
     with pytest.raises(RuffError, match="bad key"):
         run_ruff(".")
 
 
-@patch("gitscribe.core.analysis.linter.subprocess.run")
+@patch("gitscribe.core.analysis.linter.proc.run")
 def test_run_ruff_marks_fixable_findings_and_scopes_to_paths(mock_run):
     mock_run.return_value = MagicMock(
         returncode=1,

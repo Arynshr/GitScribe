@@ -15,7 +15,7 @@ from gitscribe.validation.analysis.scanners.ruff_scanner import RuffScanner
 pytestmark = pytest.mark.fault_injection
 win_runner = pytest.mark.xfail(
     sys.platform == "win32", strict=False,
-    reason="H9/H10: runner uses os.getpgid/killpg and a PATH-only env (no SYSTEMROOT)",
+    reason="H9/H10: Windows runner fix awaits a Windows CI run",
 )
 
 

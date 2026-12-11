@@ -79,7 +79,7 @@ def test_stream_json_emits_events_then_a_result_line(app, stub_run) -> None:
     assert [line["type"] for line in lines] == ["plan.ready", "gate.decision", "result"]
     assert lines[-1]["status"] == "FAIL" and lines[-1]["gate_reason"] == "r"
     assert lines[-1]["findings"][0]["message"] == "test finding"
-    assert result.exit_code == 1
+    assert result.exit_code == 10  # policy block, not a generic failure
 
 
 def test_piped_default_has_no_live_view_but_prints_the_summary(app, stub_run) -> None:
@@ -116,7 +116,7 @@ def test_diff_view_annotates_findings_inline(app, stub_run, monkeypatch) -> None
     result = _invoke(app, "--view", "diff")
 
     assert "▲ [HIGH] security: inline-me" in result.stdout
-    assert result.exit_code == 1
+    assert result.exit_code == 10
 
 
 @pytest.mark.parametrize("args", [("--stream", "bogus"), ("--view", "bogus")])

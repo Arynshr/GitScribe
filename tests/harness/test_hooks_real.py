@@ -123,11 +123,53 @@ def test_install_in_worktree_uses_git_hooks_dir(make_fixture):
 
 
 def test_policy_block_still_blocks_push(make_fixture, tmp_path):
-    """Fail-open covers infrastructure errors only: the tool's own non-zero verdict must block."""
+    """Only ExitCode.POLICY_BLOCK (10) blocks: the tool's own configured verdict."""
     fx = make_fixture("basic")
     install_pre_push_hook(str(fx.path))
-    stub = _stub(tmp_path / "bin_block", "exit 1")
+    stub = _stub(tmp_path / "bin_block", "exit 10")
     assert _push(fx, tmp_path, [str(stub), *_system_dirs()]).returncode != 0
+
+
+@pytest.mark.parametrize("code", [1, 2, 3])
+def test_generic_failure_exit_does_not_block(make_fixture, tmp_path, code):
+    """Crash / bad config / usage error exits are infrastructure: warn, exit 0."""
+    fx = make_fixture("basic")
+    install_pre_push_hook(str(fx.path))
+    stub = _stub(tmp_path / f"bin_fail{code}", f"exit {code}")
+    assert _push(fx, tmp_path, [str(stub), *_system_dirs()]).returncode == 0
+
+
+def test_failed_risk_check_does_not_skip_verify(make_fixture, tmp_path):
+    fx = make_fixture("basic")
+    install_pre_push_hook(str(fx.path))
+    log = tmp_path / "calls.log"
+    stub = _stub(
+        tmp_path / "bin_rec",
+        f'echo "$1" >> "{log}"; if [ "$1" = pre-push ]; then exit 1; fi; exit 0',
+    )
+    assert _push(fx, tmp_path, [str(stub), *_system_dirs()]).returncode == 0
+    assert log.read_text().split() == ["pre-push", "verify"]
+
+
+def test_v3_hook_is_upgraded_in_place_preserving_foreign_content(make_fixture):
+    from gitscribe.validation import hook
+
+    fx = make_fixture("basic")
+    v3 = (
+        hook.PRE_PUSH_HOOK_TEXT.replace(hook._FAIL_OPEN_GUARD, hook._GUARD_V3)
+        .replace(hook._version_marker(), hook._version_marker(3))
+        .replace("set -u\n", "set -eu\n")
+        .replace(f" {hook._ALLOW_POLICY}", "")
+        + "echo foreign-line\n"
+    )
+    path = fx.path / ".git" / "hooks" / "pre-push"
+    path.write_text(v3)
+    assert install_pre_push_hook(str(fx.path)).startswith("upgraded")
+    text = path.read_text()
+    assert "gitscribe-hook-version: 4" in text and "echo foreign-line" in text
+    assert "10) exit 10" in text and "set -eu" not in text
+    assert text.count(PRE_PUSH_VERIFY_CALL) == 1
+    assert install_pre_push_hook(str(fx.path)) == "already installed (current)"
 
 
 def test_infra_exit_code_does_not_block(make_fixture, tmp_path):

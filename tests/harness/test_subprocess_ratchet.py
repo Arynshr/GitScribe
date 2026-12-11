@@ -8,10 +8,7 @@ import ast
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "gitscribe"
-LEGACY_DIRECT_CALLERS = {
-    "cli.py", "core/analysis/linter.py", "core/hooks.py", "core/merge_preview/worktree.py",
-    "validation/analysis/runner.py", "validation/cli.py", "validation/config.py", "validation/sandbox.py",
-}
+LEGACY_DIRECT_CALLERS: set[str] = set()  # fully migrated; adding an entry needs an ADR
 SANCTIONED = {"core/proc.py"}
 
 

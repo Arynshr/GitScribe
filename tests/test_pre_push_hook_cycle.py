@@ -16,13 +16,14 @@ def _create_pr_source() -> str:
 
 def test_create_pr_internal_push_bypasses_hooks():
     src = _create_pr_source()
-    assert '"git", "push", "-u", "origin", branch' in src, (
+    push_prefix = '"git", "push", "-u", "origin"'
+    assert push_prefix in src, (
         "expected internal push call not found -- did the push logic move?"
     )
     # The push call must include --no-verify, or it re-fires the pre-push
     # hook and reproduces the infinite loop.
     push_line = next(
-        line for line in src.splitlines() if '"git", "push", "-u", "origin", branch' in line
+        line for line in src.splitlines() if push_prefix in line
     )
     assert "--no-verify" in push_line, (
         f"create_pr's internal push is missing --no-verify, which causes "
