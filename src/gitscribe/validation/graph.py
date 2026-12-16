@@ -29,6 +29,7 @@ import asyncio
 import functools
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -139,7 +140,8 @@ def plan_node(state: ValidationState, cfg: dict, emitter: Emitter | None = None)
     growing `AnalysisScope`'s schema.
     """
     change = state.change
-    assert change is not None
+    if change is None:
+        raise ValueError("validation planning requires a resolved change")
 
     static_files = list(change.files)  # no agentic pass: every file gets the static scanners
 
@@ -211,46 +213,45 @@ def plan_node(state: ValidationState, cfg: dict, emitter: Emitter | None = None)
 
 
 async def execute_node(state: ValidationState, cfg: dict, emitter: Emitter | None = None) -> dict:
-    """EXECUTOR: runs every planned job concurrently (`asyncio.to_thread`,
-    since each is a blocking subprocess/file call), at most
-    `deterministic.max_workers` at a time. A failing job becomes its own
-    `AnalysisError`; it no longer discards the other jobs' findings.
+    """EXECUTOR: run blocking scanner jobs with bounded thread concurrency.
+    A failing job becomes its own `AnalysisError` without discarding other findings.
     """
     change = state.change
-    assert change is not None
+    if change is None:
+        raise ValueError("scanner execution requires a resolved change")
 
     det_cfg = cfg.get("deterministic", {})
     timeout_seconds = det_cfg.get("timeout_seconds", 60)
-    semaphore = asyncio.Semaphore(int(det_cfg.get("max_workers", 4)))
+    max_workers = int(det_cfg.get("max_workers", 4))
     jobs = state.plan.jobs if state.plan else []
 
-    async def _run(job: ScannerJob) -> tuple[str, list[Finding], AnalysisError | None, float]:
+    def _run(job: ScannerJob) -> tuple[str, list[Finding], AnalysisError | None, float]:
         job_context = change.model_copy(update={"files": job.files})
 
-        async with semaphore:
-            started = time.perf_counter()
-            emit(emitter, "scanner.started", scanner=job.scanner)
-            try:
-                found = await asyncio.to_thread(
-                    DETERMINISTIC_RUNNERS[job.scanner], job_context, timeout_seconds, det_cfg
-                )
-                return job.scanner, found, None, time.perf_counter() - started
-            except Exception as exc:
-                message = (
-                    str(exc)
-                    if isinstance(exc, DeterministicAnalysisError)
-                    else f"{type(exc).__name__}: {exc}"
-                )
-                logger.warning("scanner job failed scanner=%s: %s", job.scanner, message)
-                error = AnalysisError(source=job.scanner, message=message)
-                return job.scanner, [], error, time.perf_counter() - started
+        started = time.perf_counter()
+        emit(emitter, "scanner.started", scanner=job.scanner)
+        try:
+            found = DETERMINISTIC_RUNNERS[job.scanner](job_context, timeout_seconds, det_cfg)
+            return job.scanner, found, None, time.perf_counter() - started
+        except Exception as exc:
+            message = (
+                str(exc)
+                if isinstance(exc, DeterministicAnalysisError)
+                else f"{type(exc).__name__}: {exc}"
+            )
+            logger.warning("scanner job failed scanner=%s: %s", job.scanner, message)
+            error = AnalysisError(source=job.scanner, message=message)
+            return job.scanner, [], error, time.perf_counter() - started
 
     findings: list[Finding] = []
     errors = list(state.errors)
     scanner_results: dict[str, list[Finding]] = dict(state.scanner_results)
     timings = dict(state.timings)
 
-    for name, result, error, duration in await asyncio.gather(*(_run(job) for job in jobs)):
+    with ThreadPoolExecutor(max_workers=max_workers) as executor:
+        results = list(executor.map(_run, jobs))
+
+    for name, result, error, duration in results:
         scanner_results[name] = result
         findings.extend(result)
         if error:
@@ -350,7 +351,7 @@ def build_validation_graph(cfg: dict, emitter: Emitter | None = None):
 
     g.add_node("resolve", functools.partial(resolve_node, cfg=cfg))
     g.add_node("plan", functools.partial(plan_node, cfg=cfg, emitter=emitter))
-    g.add_node("execute", functools.partial(execute_node, cfg=cfg, emitter=emitter))
+    g.add_node("execute", functools.partial(_execute_sync_node, cfg=cfg, emitter=emitter))
     g.add_node("correlate", correlate_node)
     g.add_node("policy", functools.partial(policy_node, cfg=cfg, emitter=emitter))
     g.add_node("finalize_empty", finalize_empty_node)
@@ -368,14 +369,19 @@ def build_validation_graph(cfg: dict, emitter: Emitter | None = None):
     return g.compile()
 
 
-async def _ainvoke_validation(
+def _execute_sync_node(state: ValidationState, cfg: dict, emitter: Emitter | None = None) -> dict:
+    """Keep concurrent scanner execution inside the synchronous graph path."""
+    return asyncio.run(execute_node(state, cfg, emitter))
+
+
+def _invoke_validation(
     request: ValidationRequest,
     cfg: dict,
     change: ChangeContext | None = None,
     emitter: Emitter | None = None,
 ) -> ValidationState:
     graph = build_validation_graph(cfg, emitter)
-    raw = await graph.ainvoke(ValidationState(request=request, change=change))
+    raw = graph.invoke(ValidationState(request=request, change=change))
 
     return ValidationState.model_validate(raw)
 
@@ -387,8 +393,8 @@ def run_validation_sync(
     emitter: Emitter | None = None,
 ) -> ValidationState:
     """The one blocking entrypoint a synchronous caller may use -
-    `asyncio.run()` appears only here. `change`, if the caller already
+    `asyncio.run()` appears only in the scanner execution node. `change`, if the caller already
     has a resolved `ChangeContext`, skips re-resolving it in
     `resolve_node`.
     """
-    return asyncio.run(_ainvoke_validation(request, cfg, change=change, emitter=emitter))
+    return _invoke_validation(request, cfg, change=change, emitter=emitter)

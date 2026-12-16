@@ -29,6 +29,10 @@ _SNIPPET_STATEMENT_CAP = 3
 _SNIPPET_STATEMENT_CHAR_CAP = 100
 
 
+# receiver recorded for a bare call to a name bound inside the calling function (never resolvable)
+LOCAL_RECEIVER = "<local>"
+
+
 class Symbol(BaseModel):
     name: str
     kind: SymbolKind
@@ -44,6 +48,16 @@ class Symbol(BaseModel):
         None  # cleaned via ast.get_docstring(); None if absent or kind == "import"
     )
     snippet: str | None = None  # first few body statements (unparsed), docstring itself excluded
+    # (receiver, name) per distinct call site. receiver is "" for a bare call `f()`, "self"/"cls"/
+    # "super" for those, a dotted name for `a.b.f()`, or "?" when it is not a plain name chain.
+    call_refs: list[tuple[str, str]] = Field(default_factory=list)
+    # Import symbols only. `bound_as` is the local name the import creates, `bind_to` the dotted
+    # target that local name refers to, `import_level` the number of leading dots of a relative
+    # import and `imp_kind` is "import" or "from".
+    bound_as: str | None = None
+    bind_to: str | None = None
+    import_level: int = 0
+    imp_kind: str | None = None
 
 
 class SymbolVisitor(ast.NodeVisitor):
@@ -104,6 +118,7 @@ class SymbolVisitor(ast.NodeVisitor):
             snippet=snippet,
         )
         sym.calls = self._extract_calls(node)
+        sym.call_refs = self._extract_call_refs(node)
 
         # Nested functions are tracked but flagged, not treated as
         # first-class symbols for embedding (per Stage 2 scope decision).
@@ -123,12 +138,17 @@ class SymbolVisitor(ast.NodeVisitor):
                     file=self.file_path,
                     lineno=node.lineno,
                     end_lineno=getattr(node, "end_lineno", None),
+                    # `import a.b` binds only `a`; `import a.b as c` binds `c` to a.b
+                    bound_as=alias.asname or alias.name.split(".")[0],
+                    bind_to=alias.name if alias.asname else alias.name.split(".")[0],
+                    imp_kind="import",
                 )
             )
 
     def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
         module = node.module or ""
         for alias in node.names:
+            star = alias.name == "*"
             self.symbols.append(
                 Symbol(
                     name=f"{module}.{alias.name}" if module else alias.name,
@@ -136,6 +156,10 @@ class SymbolVisitor(ast.NodeVisitor):
                     file=self.file_path,
                     lineno=node.lineno,
                     end_lineno=getattr(node, "end_lineno", None),
+                    bound_as=None if star else (alias.asname or alias.name),
+                    bind_to=None if star else (f"{module}.{alias.name}" if module else alias.name),
+                    import_level=node.level or 0,
+                    imp_kind="from",
                 )
             )
 
@@ -151,19 +175,74 @@ class SymbolVisitor(ast.NodeVisitor):
 
     @staticmethod
     def _extract_calls(node: ast.AST) -> list[str]:
-        """Raw call names within a function body. Resolution to symbol
-        IDs (intra-repo vs external/unresolved) happens in graph_builder,
-        not here — parser stays single-responsibility: extraction only.
-        """
-        calls = []
+        """Distinct raw call names within a function body, in first-seen order.
+        Resolution to symbol IDs happens in graph_builder, not here."""
+        seen: dict[str, None] = {}
         for child in ast.walk(node):
             if isinstance(child, ast.Call):
                 func = child.func
                 if isinstance(func, ast.Name):
-                    calls.append(func.id)
+                    seen.setdefault(func.id)
                 elif isinstance(func, ast.Attribute):
-                    calls.append(func.attr)
-        return calls
+                    seen.setdefault(func.attr)
+        return list(seen)
+
+    @staticmethod
+    def _receiver_of(func: ast.Attribute) -> str:
+        value = func.value
+        if (
+            isinstance(value, ast.Call)
+            and isinstance(value.func, ast.Name)
+            and value.func.id == "super"
+        ):
+            return "super"
+        parts: list[str] = []
+        while isinstance(value, ast.Attribute):
+            parts.append(value.attr)
+            value = value.value
+        if isinstance(value, ast.Name):
+            parts.append(value.id)
+            return ".".join(reversed(parts))
+        return "?"
+
+    @staticmethod
+    def _local_names(node: ast.AST) -> set[str]:
+        """Names bound inside a function: parameters, assignment/for/with/except/walrus targets, nested defs. A bare call to one of these is a call to that local, never to a
+        module-level function of the same name."""
+        names: set[str] = set()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            a = node.args
+            for arg in (*a.posonlyargs, *a.args, *a.kwonlyargs, a.vararg, a.kwarg):
+                if arg is not None:
+                    names.add(arg.arg)
+        for child in ast.walk(node):
+            if isinstance(child, ast.Name) and isinstance(child.ctx, (ast.Store, ast.Del)):
+                names.add(child.id)
+            elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and child is not node:
+                names.add(child.name)
+            elif isinstance(child, ast.ExceptHandler) and child.name:
+                names.add(child.name)
+        # imports are deliberately NOT local: a function-level (lazy) import still binds a module or
+        # a repo symbol, and it is resolved through the file's import bindings
+        return names
+
+    @classmethod
+    def _extract_call_refs(cls, node: ast.AST) -> list[tuple[str, str]]:
+        """Distinct (receiver, name) pairs: what lets graph_builder tell `self.run()`,
+        `module.run()` and a bare `run()` apart instead of collapsing them to `run`.
+        A bare call to a local name (parameter, local variable, nested def) is recorded with the
+        receiver LOCAL_RECEIVER so it is never resolved to a module-level symbol."""
+        local = cls._local_names(node)
+        seen: dict[tuple[str, str], None] = {}
+        for child in ast.walk(node):
+            if not isinstance(child, ast.Call):
+                continue
+            func = child.func
+            if isinstance(func, ast.Name):
+                seen.setdefault((LOCAL_RECEIVER if func.id in local else "", func.id))
+            elif isinstance(func, ast.Attribute):
+                seen.setdefault((cls._receiver_of(func), func.attr))
+        return list(seen)
 
     @staticmethod
     def _extract_docstring_and_snippet(

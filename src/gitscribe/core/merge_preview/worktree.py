@@ -12,8 +12,8 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from gitscribe.core import proc
-from gitscribe.core.diff_parser import GitCommandError, _run_git
+from gitscribe.core import paths, proc
+from gitscribe.core.diff_parser import GitCommandError, _run_git, _validate_ref
 from gitscribe.core.hooks import conflicted_files
 
 logger = logging.getLogger("gitscribe.merge_preview")
@@ -30,7 +30,13 @@ def disposable_worktree(base_ref: str = "HEAD", cleanup: bool = True):
     """Creates a detached worktree at `base_ref` in a temp directory and
     yields its path. Removes it on exit — success, conflict, or exception.
     """
-    tmp_dir = Path(tempfile.mkdtemp(prefix="gitscribe-merge-preview-"))
+    try:
+        _validate_ref(base_ref, "base")  # a leading '-' would reach git as an option (security R2)
+    except GitCommandError as e:
+        raise WorktreeError(str(e)) from e
+    # under the per-repo state dir (owner-only, purgeable), not the shared system temp dir
+    scratch = paths.ensure_private_dir(paths.state_file("worktrees"))
+    tmp_dir = Path(tempfile.mkdtemp(prefix="gitscribe-merge-preview-", dir=scratch))
     logger.debug("creating disposable worktree at %s (base=%s)", tmp_dir, base_ref)
     try:
         _run_git(["worktree", "add", "--detach", str(tmp_dir), base_ref])
@@ -90,7 +96,7 @@ def merge_base(base_ref: str, branch: str) -> str | None:
     to-have for context, not required for a resolution attempt.
     """
     try:
-        return _run_git(["merge-base", base_ref, branch]).strip() or None
+        return _run_git(["merge-base", _validate_ref(base_ref, "base"), _validate_ref(branch, "branch")]).strip() or None
     except GitCommandError:
         logger.debug("could not determine merge-base(%s, %s)", base_ref, branch, exc_info=True)
         return None
@@ -101,6 +107,6 @@ def read_blob(ref: str, path: str, cwd: str | Path | None = None) -> str | None:
     path doesn't exist at that ref (added in one branch only, etc.).
     """
     try:
-        return _run_git(["show", f"{ref}:{path}"], cwd=cwd)
+        return _run_git(["show", f"{_validate_ref(ref, 'ref')}:{path}"], cwd=cwd)
     except GitCommandError:
         return None
