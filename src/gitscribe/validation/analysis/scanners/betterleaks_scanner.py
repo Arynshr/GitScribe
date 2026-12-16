@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import tempfile
 from pathlib import Path
 
+from gitscribe.core import tools
 from gitscribe.validation.analysis.models import AnalysisScope, ProcessResult, ScannerCommand
 from gitscribe.validation.analysis.runner import ScannerExecutionError
 from gitscribe.validation.analysis.scanner import OptionalScannerHooks
@@ -36,7 +36,7 @@ class BetterleaksScanner(OptionalScannerHooks):
         return True
 
     def preflight(self) -> str | None:
-        return None if shutil.which("betterleaks") else "betterleaks not found on PATH"
+        return tools.preflight_reason("betterleaks")
 
     def build_command(self, scope: AnalysisScope, config: dict) -> ScannerCommand | None:
         # Writes its report to a file, not stdout (same as Gitleaks).
@@ -46,7 +46,7 @@ class BetterleaksScanner(OptionalScannerHooks):
         os.close(report_fd)
 
         args = [
-            "betterleaks",
+            tools.command_name("betterleaks"),
             "dir",
             ".",
             "--no-banner",

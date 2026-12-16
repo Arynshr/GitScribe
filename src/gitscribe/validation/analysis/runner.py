@@ -22,6 +22,19 @@ def run_scanner_command(
     """Scanner-specific policy on top of `core.proc.run`: scrubbed environment
     (PATH + the command's own env), timeout with whole-tree termination, an
     output cap enforced while reading, and diagnostics for every adapter."""
+    if command.network_required:
+        # security.md 3.9 / 7: with egress off a scanner that needs the network does not run
+        # (reported as a failed job, never a clean pass); otherwise the call is in the ledger.
+        from gitscribe.core import egress_gateway
+
+        tool = command.args[0].replace("\\", "/").rsplit("/", 1)[-1]
+        if egress_gateway.is_offline():
+            raise ScannerExecutionError(
+                f"{tool} was not run: it needs network access and egress is offline "
+                f"({egress_gateway.OFFLINE_ENV} / egress.offline)"
+            )
+        egress_gateway.record("scanner", tool, 0, detail="network_required")
+
     env = {**proc.base_env(), **command.env}
     result = proc.run(
         command.args,

@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 
+from gitscribe.core import tools
 from gitscribe.validation.analysis.models import AnalysisScope, ProcessResult, ScannerCommand
 from gitscribe.validation.analysis.runner import ScannerExecutionError
 from gitscribe.validation.analysis.scanner import OptionalScannerHooks
@@ -36,7 +36,7 @@ class SemgrepScanner(OptionalScannerHooks):
         return bool(scope.files)
 
     def preflight(self) -> str | None:
-        return None if shutil.which("semgrep") else "semgrep not found on PATH"
+        return tools.preflight_reason("semgrep")
 
     def build_command(self, scope: AnalysisScope, config: dict) -> ScannerCommand | None:
         existing_files = [f for f in scope.files if Path(f).is_file()]
@@ -52,14 +52,16 @@ class SemgrepScanner(OptionalScannerHooks):
 
         return ScannerCommand(
             args=[
-                "semgrep",
+                tools.command_name("semgrep"),
                 "--config",
                 ruleset,
                 "--json",
                 "--quiet",
                 "--metrics=off",  # no usage telemetry upload - local-first
+                "--disable-version-check",  # local rules must not trigger Semgrep's network check
                 *existing_files,
             ],
+            env={"SEMGREP_ENABLE_VERSION_CHECK": "0"},
             timeout_seconds=config.get("timeout_seconds", 60),
             network_required=network_required,
         )

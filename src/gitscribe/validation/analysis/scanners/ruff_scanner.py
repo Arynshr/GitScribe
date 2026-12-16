@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 
+from gitscribe.core import tools
 from gitscribe.validation.analysis.models import AnalysisScope, ProcessResult, ScannerCommand
 from gitscribe.validation.analysis.runner import ScannerExecutionError
 from gitscribe.validation.analysis.scanner import OptionalScannerHooks
@@ -33,7 +33,7 @@ class RuffScanner(OptionalScannerHooks):
         return any(f.lower().endswith(".py") for f in scope.files)
 
     def preflight(self) -> str | None:
-        return None if shutil.which("ruff") else "ruff not found on PATH"
+        return tools.preflight_reason("ruff")
 
     def build_command(self, scope: AnalysisScope, config: dict) -> ScannerCommand | None:
         python_files = [f for f in scope.files if f.lower().endswith(".py") and Path(f).is_file()]
@@ -43,7 +43,7 @@ class RuffScanner(OptionalScannerHooks):
 
         return ScannerCommand(
             args=[
-                "ruff",
+                tools.command_name("ruff"),
                 "check",
                 # E9 (syntax errors) + F (pyflakes) only - quality/
                 # correctness checks. No "S": Bandit is now the sole

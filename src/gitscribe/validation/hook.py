@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import stat
 from pathlib import Path
 
@@ -170,18 +171,152 @@ def _upgrade_v3(existing: str) -> str | None:
     return out
 
 
+# --- chaining into a hook GitScribe did not create (security.md R5, harness H13) ------------------
+#
+# A foreign hook is never overwritten and its body is never edited. A self-contained, delimited
+# block is inserted right after its shebang; uninstalling removes exactly that block. The block
+# runs first and is bounded and fail-open in the same way as the generated hooks: only exit 10
+# (a configured policy block) blocks. For pre-push the ref list on stdin is captured, given to
+# GitScribe and then restored, so the foreign hook still receives it. Only POSIX-shell hooks can be
+# chained; a hook in another language is refused with an explanation instead of being corrupted.
+
+CHAIN_BEGIN = "# >>> gitscribe chained hook >>> (managed block: removed by `gitscribe verify --uninstall-hook`)"
+CHAIN_END = "# <<< gitscribe chained hook <<<"
+
+# hook name -> (reads refs on stdin, precondition shell test or None, shell word lists to run)
+_CHAIN_SPECS: dict[str, tuple[bool, str | None, tuple[str, ...]]] = {
+    "pre-push": (True, None, ("gitscribe pre-push", PRE_PUSH_VERIFY_CALL)),
+    "pre-merge-commit": (False, "[ -f .git/MERGE_HEAD ]", ("gitscribe merge-check", PRE_MERGE_VERIFY_CALL)),
+    "post-merge": (False, None, ('gitscribe post-merge --ff="$1"',)),
+    "commit-msg": (False, None, ('gitscribe commit-msg "$1"',)),
+}
+
+_SHELL_SHEBANG = re.compile(r"^#!\s*(?:/usr/bin/env\s+(?:-S\s+)?|\S*/)?(?:ba|da|z|k|a)?sh\b")
+
+
+def _chain_block(hook_name: str) -> str:
+    reads_stdin, precondition, commands = _CHAIN_SPECS[hook_name]
+    lines = [
+        CHAIN_BEGIN,
+        _version_marker(),
+        'if [ -z "${GITSCRIBE_HOOK_INNER:-}" ] && command -v gitscribe >/dev/null 2>&1'
+        + (f" && {precondition}" if precondition else "")
+        + "; then",
+        "  gs_run() {",
+        '    GITSCRIBE_HOOK_INNER=1 "$@" <"$gs_src" &',
+        "    gs_pid=$!",
+        '    ( sleep "${GITSCRIBE_HOOK_TIMEOUT:-60}" && kill -TERM "$gs_pid" ) >/dev/null 2>&1 &',
+        "    gs_wd=$!",
+        "    gs_rc=0",
+        '    wait "$gs_pid" || gs_rc=$?',
+        '    kill "$gs_wd" >/dev/null 2>&1 || true',
+        '    if [ "$gs_rc" -eq 10 ]; then return 10; fi',
+        '    if [ "$gs_rc" -ne 0 ]; then echo "gitscribe: hook infrastructure error (exit $gs_rc); not blocking" >&2; fi',
+        "    return 0",
+        "  }",
+        "  gs_src=/dev/null",
+        '  gs_in=""',
+    ]
+    if reads_stdin:
+        lines += [
+            '  gs_in=$(mktemp 2>/dev/null) || gs_in=""',
+            '  if [ -n "$gs_in" ]; then',
+            '    if cat > "$gs_in"; then gs_src="$gs_in"; else gs_in=""; fi',
+            "  fi",
+        ]
+    for command in commands:
+        lines.append(f"  gs_run {command} || exit 10")
+    lines += ['  if [ -n "$gs_in" ]; then exec <"$gs_in"; rm -f "$gs_in"; fi']
+    lines += ["  unset -f gs_run 2>/dev/null || true", "fi", CHAIN_END]
+    return "\n".join(lines) + "\n"
+
+
+def _split_shebang(text: str) -> tuple[str, str]:
+    if text.startswith("#!"):
+        first, _, rest = text.partition("\n")
+        return first + "\n", rest
+    return "", text
+
+
+def _chain_block_span(text: str) -> tuple[int, int] | None:
+    start = text.find("# >>> gitscribe chained hook >>>")
+    if start < 0:
+        return None
+    end_marker = text.find(CHAIN_END, start)
+    if end_marker < 0:
+        return None
+    end = text.find("\n", end_marker)
+    return start, (len(text) if end < 0 else end + 1)
+
+
+def _chain_into(hook: Path, hook_name: str, existing: str) -> str:
+    span = _chain_block_span(existing)
+    block = _chain_block(hook_name)
+    if span is not None:  # already chained: refresh the block if it is stale
+        current = existing[span[0] : span[1]]
+        if current == block:
+            return "already chained (current)"
+        hook.write_text(existing[: span[0]] + block + existing[span[1] :], encoding="utf-8")
+        _make_executable(hook)
+        return "upgraded (chained block refreshed)"
+
+    shebang, rest = _split_shebang(existing)
+    if shebang and not _SHELL_SHEBANG.match(shebang):
+        raise RuntimeError(
+            f"existing {hook_name} hook is not a POSIX shell script ({shebang.strip()}): {hook}; "
+            "it cannot be chained safely and will not be modified. Call "
+            f"`{_CHAIN_SPECS[hook_name][2][-1]}` from it yourself."
+        )
+    backup = hook.with_name(f"{hook.name}.pre-gitscribe")
+    if not backup.exists():
+        backup.write_text(existing, encoding="utf-8")
+    hook.write_text(shebang + block + rest, encoding="utf-8")
+    _make_executable(hook)
+    return "chained into the existing hook (its content is unchanged)"
+
+
+def _make_executable(hook: Path) -> None:
+    if os.name == "posix":
+        hook.chmod(hook.stat().st_mode | stat.S_IEXEC)
+
+
+def chain_foreign_hook(hook_name: str, repo_root: str = ".") -> str:
+    """Public entry for `gitscribe init`: chain GitScribe into an existing hook (or install the
+    plain hook when none exists). Raises RuntimeError for a hook that cannot be chained safely."""
+    if hook_name not in _CHAIN_SPECS:
+        raise ValueError(f"unknown hook: {hook_name}")
+    hook = _hooks_dir(repo_root) / hook_name
+    if not hook.exists():
+        hook.parent.mkdir(parents=True, exist_ok=True)
+        hook.write_text(INIT_HOOK_TEXTS[hook_name], encoding="utf-8")
+        _make_executable(hook)
+        return "installed"
+    return _chain_into(hook, hook_name, hook.read_text(encoding="utf-8"))
+
+
+def _uninstall_chained(hook: Path, existing: str) -> str | None:
+    span = _chain_block_span(existing)
+    if span is None:
+        return None
+    hook.write_text(existing[: span[0]] + existing[span[1] :], encoding="utf-8")
+    return "removed (chained block; the original hook content is unchanged)"
+
+
 def _install_hook(
     hook_name: str,
     hook_text: str,
     verify_call: str,
     legacy_markers: tuple[str, ...],
     repo_root: str,
+    chain: bool = True,
 ) -> str:
     hook = _hooks_dir(repo_root) / hook_name
     hook.parent.mkdir(parents=True, exist_ok=True)
 
     if hook.exists():
         existing = hook.read_text(encoding="utf-8")
+        if _chain_block_span(existing) is not None:
+            return _chain_into(hook, hook_name, existing)
         installed_version = _installed_version(existing)
 
         if installed_version == 3 and (upgraded := _upgrade_v3(existing)) is not None:
@@ -194,6 +329,8 @@ def _install_hook(
             return "already installed (current)"
 
         if not any(marker in existing for marker in legacy_markers):
+            if chain:
+                return _chain_into(hook, hook_name, existing)
             raise RuntimeError(
                 f"existing {hook_name} hook was not created by GitScribe: "
                 f"{hook}; refusing to overwrite it"
@@ -252,6 +389,10 @@ def _uninstall_hook(
     if not hook.exists():
         return "not installed"
 
+    chained = _uninstall_chained(hook, hook.read_text(encoding="utf-8"))
+    if chained is not None:
+        return chained
+
     lines = hook.read_text(encoding="utf-8").splitlines()
     kept = [
         line
@@ -280,17 +421,20 @@ def _uninstall_hook(
     return "removed (other hook content preserved)"
 
 
-def install_pre_push_hook(repo_root: str = ".") -> str:
+def install_pre_push_hook(repo_root: str = ".", chain: bool = True) -> str:
+    """Install the pre-push hook. An existing hook GitScribe did not create is never overwritten:
+    it is chained into (default) or, with chain=False, refused with RuntimeError."""
     return _install_hook(
         "pre-push",
         PRE_PUSH_HOOK_TEXT,
         verify_call=PRE_PUSH_VERIFY_CALL,
         legacy_markers=("gitscribe pre-push", "gitscribe verify"),
         repo_root=repo_root,
+        chain=chain,
     )
 
 
-def install_pre_merge_hook(repo_root: str = ".") -> str:
+def install_pre_merge_hook(repo_root: str = ".", chain: bool = True) -> str:
     """Mirrors install_pre_push_hook for the pre-merge-commit hook, so the
     validation layer's push and merge triggers are installed the same way
     and stay in sync (see PRE_MERGE_VERIFY_CALL above).
@@ -301,6 +445,7 @@ def install_pre_merge_hook(repo_root: str = ".") -> str:
         verify_call=PRE_MERGE_VERIFY_CALL,
         legacy_markers=("gitscribe merge-check", "gitscribe verify"),
         repo_root=repo_root,
+        chain=chain,
     )
 
 

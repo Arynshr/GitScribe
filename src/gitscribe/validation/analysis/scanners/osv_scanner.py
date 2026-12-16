@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 
+from gitscribe.core import tools
 from gitscribe.validation.analysis.models import AnalysisScope, ProcessResult, ScannerCommand
 from gitscribe.validation.analysis.runner import ScannerExecutionError
 from gitscribe.validation.analysis.scanner import OptionalScannerHooks
@@ -54,14 +54,14 @@ class OSVScanner(OptionalScannerHooks):
         return any(Path(f).name in _DEPENDENCY_FILES for f in scope.files)
 
     def preflight(self) -> str | None:
-        return None if shutil.which("osv-scanner") else "osv-scanner not found on PATH"
+        return tools.preflight_reason("osv-scanner")
 
     def build_command(self, scope: AnalysisScope, config: dict) -> ScannerCommand | None:
         if not self.supports(scope):
             return None
 
         return ScannerCommand(
-            args=["osv-scanner", "scan", "source", "--format", "json", "."],
+            args=[tools.command_name("osv-scanner"), "scan", "source", "--format", "json", "."],
             timeout_seconds=config.get("timeout_seconds", 60),
             network_required=True,
         )
