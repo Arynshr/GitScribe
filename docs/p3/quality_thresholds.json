@@ -1,0 +1,7 @@
+{
+  "_note": "Minimums fixed BEFORE measuring (instructions.md section 6). null = not set yet: the metric is reported but cannot pass or fail. Set values from measured pinned-repo baselines in a reviewed change; never lower one to make a run pass.",
+  "resolution_rate": null,
+  "risk_auc": null,
+  "verify_precision": null,
+  "verify_recall": null
+}

@@ -1,0 +1,1057 @@
+{
+  "date_utc": "2026-12-16",
+  "environment": {
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.13.7",
+    "go": "go1.27.4",
+    "ruff": "0.17.6",
+    "semgrep": "1.181.0",
+    "betterleaks": "dev (binary reports no release version)",
+    "offline": true,
+    "cache": "new process per invocation; OS page cache uncontrolled"
+  },
+  "index": {
+    "homl": {
+      "revision": "723b3aa8893e43ac4112ddda99388ede3d6838fe",
+      "samples": [
+        {
+          "status": "ok",
+          "index_ms": 109.0,
+          "db_mb": 0.09,
+          "peak_rss_mb": 33.6,
+          "files": 9,
+          "symbols": 45,
+          "call_edges": 112,
+          "resolution_rate": 0.25,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 193.0,
+          "db_mb": 0.09,
+          "peak_rss_mb": 33.8,
+          "files": 9,
+          "symbols": 45,
+          "call_edges": 112,
+          "resolution_rate": 0.25,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 79.0,
+          "db_mb": 0.09,
+          "peak_rss_mb": 33.8,
+          "files": 9,
+          "symbols": 45,
+          "call_edges": 112,
+          "resolution_rate": 0.25,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 89.0,
+          "db_mb": 0.09,
+          "peak_rss_mb": 33.8,
+          "files": 9,
+          "symbols": 45,
+          "call_edges": 112,
+          "resolution_rate": 0.25,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 103.0,
+          "db_mb": 0.09,
+          "peak_rss_mb": 33.9,
+          "files": 9,
+          "symbols": 45,
+          "call_edges": 112,
+          "resolution_rate": 0.25,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 70.0,
+          "db_mb": 0.09,
+          "peak_rss_mb": 33.9,
+          "files": 9,
+          "symbols": 45,
+          "call_edges": 112,
+          "resolution_rate": 0.25,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 59.0,
+          "db_mb": 0.09,
+          "peak_rss_mb": 33.9,
+          "files": 9,
+          "symbols": 45,
+          "call_edges": 112,
+          "resolution_rate": 0.25,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 66.0,
+          "db_mb": 0.09,
+          "peak_rss_mb": 33.8,
+          "files": 9,
+          "symbols": 45,
+          "call_edges": 112,
+          "resolution_rate": 0.25,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 68.0,
+          "db_mb": 0.09,
+          "peak_rss_mb": 33.7,
+          "files": 9,
+          "symbols": 45,
+          "call_edges": 112,
+          "resolution_rate": 0.25,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 79.0,
+          "db_mb": 0.09,
+          "peak_rss_mb": 34.0,
+          "files": 9,
+          "symbols": 45,
+          "call_edges": 112,
+          "resolution_rate": 0.25,
+          "failures": []
+        }
+      ],
+      "latency_ms": {
+        "runs": 10,
+        "successes": 10,
+        "failures": 0,
+        "p50": 79.0,
+        "p95": 155.2,
+        "percentiles_over": "successful runs only"
+      },
+      "db_mb_p50": 0.09,
+      "peak_rss_mb_p50": 33.8
+    },
+    "lethe": {
+      "revision": "64659a3b66439bb2d298f12373f40dd8a7c19c7a",
+      "samples": [
+        {
+          "status": "ok",
+          "index_ms": 440.0,
+          "db_mb": 0.676,
+          "peak_rss_mb": 38.8,
+          "files": 70,
+          "symbols": 501,
+          "call_edges": 2753,
+          "resolution_rate": 0.2434,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 413.0,
+          "db_mb": 0.676,
+          "peak_rss_mb": 38.9,
+          "files": 70,
+          "symbols": 501,
+          "call_edges": 2753,
+          "resolution_rate": 0.2434,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 408.0,
+          "db_mb": 0.676,
+          "peak_rss_mb": 38.6,
+          "files": 70,
+          "symbols": 501,
+          "call_edges": 2753,
+          "resolution_rate": 0.2434,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 820.0,
+          "db_mb": 0.676,
+          "peak_rss_mb": 38.8,
+          "files": 70,
+          "symbols": 501,
+          "call_edges": 2753,
+          "resolution_rate": 0.2434,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 580.0,
+          "db_mb": 0.676,
+          "peak_rss_mb": 38.9,
+          "files": 70,
+          "symbols": 501,
+          "call_edges": 2753,
+          "resolution_rate": 0.2434,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 752.0,
+          "db_mb": 0.676,
+          "peak_rss_mb": 38.6,
+          "files": 70,
+          "symbols": 501,
+          "call_edges": 2753,
+          "resolution_rate": 0.2434,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 754.0,
+          "db_mb": 0.676,
+          "peak_rss_mb": 38.8,
+          "files": 70,
+          "symbols": 501,
+          "call_edges": 2753,
+          "resolution_rate": 0.2434,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 802.0,
+          "db_mb": 0.676,
+          "peak_rss_mb": 38.7,
+          "files": 70,
+          "symbols": 501,
+          "call_edges": 2753,
+          "resolution_rate": 0.2434,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 712.0,
+          "db_mb": 0.676,
+          "peak_rss_mb": 38.8,
+          "files": 70,
+          "symbols": 501,
+          "call_edges": 2753,
+          "resolution_rate": 0.2434,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 468.0,
+          "db_mb": 0.676,
+          "peak_rss_mb": 38.6,
+          "files": 70,
+          "symbols": 501,
+          "call_edges": 2753,
+          "resolution_rate": 0.2434,
+          "failures": []
+        }
+      ],
+      "latency_ms": {
+        "runs": 10,
+        "successes": 10,
+        "failures": 0,
+        "p50": 646.0,
+        "p95": 811.9,
+        "percentiles_over": "successful runs only"
+      },
+      "db_mb_p50": 0.68,
+      "peak_rss_mb_p50": 38.8
+    },
+    "gitscribe": {
+      "revision": "c9e7be7288734fb8de1a43661feb65174086ef0a",
+      "samples": [
+        {
+          "status": "ok",
+          "index_ms": 859.0,
+          "db_mb": 1.402,
+          "peak_rss_mb": 45.3,
+          "files": 154,
+          "symbols": 1302,
+          "call_edges": 5052,
+          "resolution_rate": 0.3672,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 817.0,
+          "db_mb": 1.402,
+          "peak_rss_mb": 45.2,
+          "files": 154,
+          "symbols": 1302,
+          "call_edges": 5052,
+          "resolution_rate": 0.3672,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 793.0,
+          "db_mb": 1.402,
+          "peak_rss_mb": 45.3,
+          "files": 154,
+          "symbols": 1302,
+          "call_edges": 5052,
+          "resolution_rate": 0.3672,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 793.0,
+          "db_mb": 1.402,
+          "peak_rss_mb": 45.3,
+          "files": 154,
+          "symbols": 1302,
+          "call_edges": 5052,
+          "resolution_rate": 0.3672,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 765.0,
+          "db_mb": 1.402,
+          "peak_rss_mb": 45.3,
+          "files": 154,
+          "symbols": 1302,
+          "call_edges": 5052,
+          "resolution_rate": 0.3672,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 768.0,
+          "db_mb": 1.402,
+          "peak_rss_mb": 45.4,
+          "files": 154,
+          "symbols": 1302,
+          "call_edges": 5052,
+          "resolution_rate": 0.3672,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 731.0,
+          "db_mb": 1.402,
+          "peak_rss_mb": 45.3,
+          "files": 154,
+          "symbols": 1302,
+          "call_edges": 5052,
+          "resolution_rate": 0.3672,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 752.0,
+          "db_mb": 1.402,
+          "peak_rss_mb": 45.3,
+          "files": 154,
+          "symbols": 1302,
+          "call_edges": 5052,
+          "resolution_rate": 0.3672,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 729.0,
+          "db_mb": 1.402,
+          "peak_rss_mb": 45.2,
+          "files": 154,
+          "symbols": 1302,
+          "call_edges": 5052,
+          "resolution_rate": 0.3672,
+          "failures": []
+        },
+        {
+          "status": "ok",
+          "index_ms": 702.0,
+          "db_mb": 1.402,
+          "peak_rss_mb": 45.5,
+          "files": 154,
+          "symbols": 1302,
+          "call_edges": 5052,
+          "resolution_rate": 0.3672,
+          "failures": []
+        }
+      ],
+      "latency_ms": {
+        "runs": 10,
+        "successes": 10,
+        "failures": 0,
+        "p50": 766.5,
+        "p95": 840.1,
+        "percentiles_over": "successful runs only"
+      },
+      "db_mb_p50": 1.4,
+      "peak_rss_mb_p50": 45.3
+    }
+  },
+  "query": {
+    "homl": {
+      "term": "LinearRegression",
+      "samples": [
+        {
+          "ms": 555.62,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 558.52,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 565.51,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 528.13,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 580.86,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 570.61,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 557.12,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 542.03,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 531.71,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 506.9,
+          "status": "ok",
+          "exit_code": 0
+        }
+      ],
+      "latency_ms": {
+        "runs": 10,
+        "successes": 10,
+        "failures": 0,
+        "p50": 556.37,
+        "p95": 576.25,
+        "percentiles_over": "successful runs only"
+      }
+    },
+    "lethe": {
+      "term": "ArtifactCorruptError",
+      "samples": [
+        {
+          "ms": 548.79,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 590.32,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 535.73,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 559.15,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 544.65,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 580.66,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 556.24,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 563.15,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 554.43,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 548.6,
+          "status": "ok",
+          "exit_code": 0
+        }
+      ],
+      "latency_ms": {
+        "runs": 10,
+        "successes": 10,
+        "failures": 0,
+        "p50": 555.34,
+        "p95": 585.97,
+        "percentiles_over": "successful runs only"
+      }
+    },
+    "gitscribe": {
+      "term": "BlastRadiusResult",
+      "samples": [
+        {
+          "ms": 565.02,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 591.75,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 562.01,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 583.41,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 589.28,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 604.21,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 594.02,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 572.21,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 566.68,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 571.13,
+          "status": "ok",
+          "exit_code": 0
+        }
+      ],
+      "latency_ms": {
+        "runs": 10,
+        "successes": 10,
+        "failures": 0,
+        "p50": 577.81,
+        "p95": 599.62,
+        "percentiles_over": "successful runs only"
+      }
+    }
+  },
+  "startup": {
+    "python": {
+      "samples": [
+        {
+          "ms": 443.89,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 414.7,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 398.35,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 409.69,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 400.66,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 381.96,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 392.8,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 426.91,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 450.8,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 357.64,
+          "status": "ok",
+          "exit_code": 0
+        }
+      ],
+      "latency_ms": {
+        "runs": 10,
+        "successes": 10,
+        "failures": 0,
+        "p50": 405.18,
+        "p95": 447.69,
+        "percentiles_over": "successful runs only"
+      }
+    },
+    "go_passthrough": {
+      "samples": [
+        {
+          "ms": 370.37,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 432.21,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 464.4,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 420.76,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 400.8,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 388.05,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 437.46,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 431.0,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 426.49,
+          "status": "ok",
+          "exit_code": 0
+        },
+        {
+          "ms": 397.83,
+          "status": "ok",
+          "exit_code": 0
+        }
+      ],
+      "latency_ms": {
+        "runs": 10,
+        "successes": 10,
+        "failures": 0,
+        "p50": 423.62,
+        "p95": 452.28,
+        "percentiles_over": "successful runs only"
+      }
+    }
+  },
+  "scanners": {
+    "ruff": {
+      "samples": [
+        {
+          "ms": 33.99,
+          "status": "ok",
+          "findings": 0
+        },
+        {
+          "ms": 16.97,
+          "status": "ok",
+          "findings": 0
+        },
+        {
+          "ms": 16.96,
+          "status": "ok",
+          "findings": 0
+        },
+        {
+          "ms": 17.11,
+          "status": "ok",
+          "findings": 0
+        },
+        {
+          "ms": 18.19,
+          "status": "ok",
+          "findings": 0
+        },
+        {
+          "ms": 17.29,
+          "status": "ok",
+          "findings": 0
+        },
+        {
+          "ms": 16.77,
+          "status": "ok",
+          "findings": 0
+        },
+        {
+          "ms": 17.01,
+          "status": "ok",
+          "findings": 0
+        },
+        {
+          "ms": 17.59,
+          "status": "ok",
+          "findings": 0
+        },
+        {
+          "ms": 16.76,
+          "status": "ok",
+          "findings": 0
+        }
+      ],
+      "latency_ms": {
+        "runs": 10,
+        "successes": 10,
+        "failures": 0,
+        "p50": 17.06,
+        "p95": 26.88,
+        "percentiles_over": "successful runs only"
+      }
+    },
+    "semgrep": {
+      "samples": [
+        {
+          "ms": 2699.2,
+          "status": "ok",
+          "findings": 1
+        },
+        {
+          "status": "error",
+          "kind": "ScannerExecutionError",
+          "message": "semgrep did not finish within 15.0s"
+        },
+        {
+          "ms": 2322.73,
+          "status": "ok",
+          "findings": 1
+        },
+        {
+          "ms": 2045.81,
+          "status": "ok",
+          "findings": 1
+        },
+        {
+          "status": "error",
+          "kind": "ScannerExecutionError",
+          "message": "semgrep did not finish within 15.0s"
+        },
+        {
+          "ms": 1913.74,
+          "status": "ok",
+          "findings": 1
+        },
+        {
+          "ms": 1936.17,
+          "status": "ok",
+          "findings": 1
+        },
+        {
+          "status": "error",
+          "kind": "ScannerExecutionError",
+          "message": "semgrep did not finish within 15.0s"
+        },
+        {
+          "ms": 2011.62,
+          "status": "ok",
+          "findings": 1
+        },
+        {
+          "ms": 1978.64,
+          "status": "ok",
+          "findings": 1
+        }
+      ],
+      "latency_ms": {
+        "runs": 10,
+        "successes": 7,
+        "failures": 3,
+        "p50": 2011.62,
+        "p95": 2586.26,
+        "percentiles_over": "successful runs only"
+      }
+    },
+    "betterleaks": {
+      "samples": [
+        {
+          "ms": 417.64,
+          "status": "ok",
+          "findings": 0
+        },
+        {
+          "ms": 367.35,
+          "status": "ok",
+          "findings": 0
+        },
+        {
+          "ms": 467.99,
+          "status": "ok",
+          "findings": 0
+        },
+        {
+          "ms": 421.76,
+          "status": "ok",
+          "findings": 0
+        },
+        {
+          "ms": 427.34,
+          "status": "ok",
+          "findings": 0
+        },
+        {
+          "ms": 371.66,
+          "status": "ok",
+          "findings": 0
+        },
+        {
+          "ms": 418.62,
+          "status": "ok",
+          "findings": 0
+        },
+        {
+          "ms": 424.96,
+          "status": "ok",
+          "findings": 0
+        },
+        {
+          "ms": 422.29,
+          "status": "ok",
+          "findings": 0
+        },
+        {
+          "ms": 379.92,
+          "status": "ok",
+          "findings": 0
+        }
+      ],
+      "latency_ms": {
+        "runs": 10,
+        "successes": 10,
+        "failures": 0,
+        "p50": 420.19,
+        "p95": 449.7,
+        "percentiles_over": "successful runs only"
+      }
+    },
+    "osv-scanner": {
+      "status": "not measurable",
+      "reason": "requires vulnerability API; offline policy enabled"
+    }
+  },
+  "hook": {
+    "samples": [
+      {
+        "pair": 0,
+        "no_hook": {
+          "ms": 10.45,
+          "status": "ok",
+          "exit_code": 0
+        },
+        "hook": {
+          "ms": 475.52,
+          "status": "ok",
+          "exit_code": 0
+        }
+      },
+      {
+        "pair": 1,
+        "hook": {
+          "ms": 543.33,
+          "status": "ok",
+          "exit_code": 0
+        },
+        "no_hook": {
+          "ms": 6.41,
+          "status": "ok",
+          "exit_code": 0
+        }
+      },
+      {
+        "pair": 2,
+        "no_hook": {
+          "ms": 5.74,
+          "status": "ok",
+          "exit_code": 0
+        },
+        "hook": {
+          "ms": 362.88,
+          "status": "ok",
+          "exit_code": 0
+        }
+      },
+      {
+        "pair": 3,
+        "hook": {
+          "ms": 371.93,
+          "status": "ok",
+          "exit_code": 0
+        },
+        "no_hook": {
+          "ms": 11.95,
+          "status": "ok",
+          "exit_code": 0
+        }
+      },
+      {
+        "pair": 4,
+        "no_hook": {
+          "ms": 7.95,
+          "status": "ok",
+          "exit_code": 0
+        },
+        "hook": {
+          "ms": 503.72,
+          "status": "ok",
+          "exit_code": 0
+        }
+      },
+      {
+        "pair": 5,
+        "hook": {
+          "ms": 399.22,
+          "status": "ok",
+          "exit_code": 0
+        },
+        "no_hook": {
+          "ms": 5.81,
+          "status": "ok",
+          "exit_code": 0
+        }
+      },
+      {
+        "pair": 6,
+        "no_hook": {
+          "ms": 4.09,
+          "status": "ok",
+          "exit_code": 0
+        },
+        "hook": {
+          "ms": 392.0,
+          "status": "ok",
+          "exit_code": 0
+        }
+      },
+      {
+        "pair": 7,
+        "hook": {
+          "ms": 358.84,
+          "status": "ok",
+          "exit_code": 0
+        },
+        "no_hook": {
+          "ms": 4.15,
+          "status": "ok",
+          "exit_code": 0
+        }
+      },
+      {
+        "pair": 8,
+        "no_hook": {
+          "ms": 3.84,
+          "status": "ok",
+          "exit_code": 0
+        },
+        "hook": {
+          "ms": 387.51,
+          "status": "ok",
+          "exit_code": 0
+        }
+      },
+      {
+        "pair": 9,
+        "hook": {
+          "ms": 325.17,
+          "status": "ok",
+          "exit_code": 0
+        },
+        "no_hook": {
+          "ms": 5.29,
+          "status": "ok",
+          "exit_code": 0
+        }
+      }
+    ],
+    "without_hook_ms": {
+      "runs": 10,
+      "successes": 10,
+      "failures": 0,
+      "p50": 5.78,
+      "p95": 11.27,
+      "percentiles_over": "successful runs only"
+    },
+    "with_hook_ms": {
+      "runs": 10,
+      "successes": 10,
+      "failures": 0,
+      "p50": 389.75,
+      "p95": 525.51,
+      "percentiles_over": "successful runs only"
+    },
+    "paired_added_ms": {
+      "runs": 10,
+      "successes": 10,
+      "failures": 0,
+      "p50": 385.79,
+      "p95": 518.4,
+      "percentiles_over": "successful runs only"
+    }
+  }
+}

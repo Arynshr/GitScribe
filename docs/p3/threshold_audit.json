@@ -1,0 +1,101 @@
+{
+  "_note": "Produced by scripts/threshold_audit.py; a ratchet, never hand-edited. See the script docstring.",
+  "scattered_count": 13,
+  "scattered_numbers": {
+    "core/commit_message.py": [
+      {
+        "line": 26,
+        "name": "MAX_DIFF_CHARS",
+        "value": 12000
+      }
+    ],
+    "core/egress_gateway.py": [
+      {
+        "line": 36,
+        "name": "LEDGER_MAX_BYTES",
+        "value": 1000000
+      }
+    ],
+    "core/indexer/graph_builder.py": [
+      {
+        "line": 44,
+        "name": "_MAX_REEXPORT_HOPS",
+        "value": 3
+      }
+    ],
+    "core/indexer/index_store.py": [
+      {
+        "line": 189,
+        "name": "_RRF_K",
+        "value": 60
+      },
+      {
+        "line": 533,
+        "name": "_DOC_CAP",
+        "value": 200
+      }
+    ],
+    "core/indexer/modules.py": [
+      {
+        "line": 18,
+        "name": "_MAX_DROPPED_PREFIX",
+        "value": 2
+      }
+    ],
+    "core/indexer/parser.py": [
+      {
+        "line": 27,
+        "name": "_DOCSTRING_CHAR_CAP",
+        "value": 400
+      },
+      {
+        "line": 28,
+        "name": "_SNIPPET_STATEMENT_CAP",
+        "value": 3
+      },
+      {
+        "line": 29,
+        "name": "_SNIPPET_STATEMENT_CHAR_CAP",
+        "value": 100
+      }
+    ],
+    "core/merge_preview/context.py": [
+      {
+        "line": 26,
+        "name": "_INTENT_HISTORY_LIMIT",
+        "value": 5
+      }
+    ],
+    "core/proc.py": [
+      {
+        "line": 27,
+        "name": "DEFAULT_TIMEOUT_S",
+        "value": 120.0
+      },
+      {
+        "line": 28,
+        "name": "DEFAULT_MAX_OUTPUT",
+        "value": 20000000
+      }
+    ],
+    "core/validation_bridge.py": [
+      {
+        "line": 27,
+        "name": "_MAX_SURFACED",
+        "value": 10
+      }
+    ]
+  },
+  "undocumented_schema_fields": [
+    "AIReviewValidationConfig.max_context_tokens",
+    "AIReviewValidationConfig.max_file_chars",
+    "AIReviewValidationConfig.max_output_tokens",
+    "AgenticReviewConfig.max_context_tokens",
+    "FailureHandlingConfig.max_retries",
+    "LLMConfig.max_tokens",
+    "RetrievalConfig.max_prs",
+    "RetrievalConfig.min_prs",
+    "RiskClassifierConfig.structural_weight",
+    "RiskClassifierConfig.trivial_threshold"
+  ]
+}
