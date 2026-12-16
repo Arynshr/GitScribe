@@ -41,6 +41,8 @@ USER_ONLY_KEYS: tuple[str, ...] = (
     "hooks.post_merge.auto_tag",
     "hooks.post_merge.push_tag",
     "egress",
+    "diagnostics",
+    "tools",
 )
 
 SEMGREP_KEY = "validation.deterministic.semgrep_config"

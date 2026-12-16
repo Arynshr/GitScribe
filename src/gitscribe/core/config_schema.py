@@ -48,6 +48,44 @@ class EgressConfig(BaseModel):
         description="Allow model/tool downloads without an interactive prompt. Hooks and CI "
         "never download unless this (or GITSCRIBE_ALLOW_DOWNLOADS=1) is set.",
     )
+    never_send_repos: list[str] = Field(
+        default_factory=list,
+        description="Repository roots (or parent directories) whose content is never sent to a hosted "
+        "model, however the LLM features are enabled. Example: [~/work/client-a].",
+    )
+    never_send_globs: list[str] = Field(
+        default_factory=list,
+        description="Extra file globs that are never included in a hosted-model prompt, in every repo, "
+        "on top of the built-in deny-list (.env, keys, credentials). Example: [secrets/*, *.sql].",
+    )
+
+
+class DiagnosticsConfig(BaseModel):
+    """Local operational records. Repo config cannot enable collection."""
+
+    enabled: bool = Field(
+        default=False, description="Write local operational records outside the repository."
+    )
+    retention_days: int = Field(
+        ge=1, default=30, description="Remove expired operational records on the next write."
+    )
+    max_bytes: int = Field(
+        ge=1,
+        default=3_000_000,
+        description="Maximum total bytes of local operational records per repository.",
+    )
+
+
+class ToolsConfig(BaseModel):
+    """Where scanner binaries come from. User-level config only: a repo-level `tools:` block is
+    ignored (core/config_trust.py, security.md section 5, ADR 0011)."""
+
+    mode: Literal["auto", "managed", "system"] = Field(
+        default="auto",
+        description="auto: a verified managed copy if installed, else the binary on PATH. "
+        "managed: only a SHA-256-verified managed copy (otherwise the scanner does not run). "
+        "system: only PATH. Same as GITSCRIBE_TOOLS_MODE.",
+    )
 
 
 class IndexConfig(BaseModel):
@@ -74,6 +112,11 @@ class IndexConfig(BaseModel):
     )
     max_embed_symbols: int | None = Field(
         default=None, gt=0, description="Embed at most this many symbols; the rest stay searchable lexically."
+    )
+    hybrid_search: bool = Field(
+        default=False,
+        description="Fuse embedding and lexical rankings (reciprocal-rank fusion) in `query`. "
+        "Off until the lexical-vs-embeddings ablation decides the default.",
     )
 
 
@@ -309,6 +352,8 @@ class GitScribeConfig(BaseModel):
     failure_handling: FailureHandlingConfig = FailureHandlingConfig()
     embedding: EmbeddingConfig = EmbeddingConfig()
     egress: EgressConfig = EgressConfig()
+    diagnostics: DiagnosticsConfig = DiagnosticsConfig()
+    tools: ToolsConfig = ToolsConfig()
     index: IndexConfig = IndexConfig()
     commit_message: CommitMessageConfig = CommitMessageConfig()
     merge_preview: MergePreviewConfig = MergePreviewConfig()

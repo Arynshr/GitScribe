@@ -70,7 +70,11 @@ def is_denied(path: str, extra_globs: tuple[str, ...] = ()) -> bool:
     name = parts[-1] if parts else ""
     if name in _ALLOWED_TEMPLATES:
         return False
-    return any(fnmatch(p, g) for p in parts for g in (*DENY_GLOBS, *extra_globs))
+    if any(fnmatch(p, g) for p in parts for g in (*DENY_GLOBS, *extra_globs)):
+        return True
+    # extra globs may be path patterns (`secrets/*`): match every trailing sub-path as well
+    suffixes = ["/".join(parts[i:]) for i in range(len(parts))]
+    return any(fnmatch(sfx, g) for sfx in suffixes for g in extra_globs if "/" in g)
 
 
 def prepare_payload(text: str, paths: list[str] | None = None, extra_deny: tuple[str, ...] = ()) -> Redaction:
@@ -82,5 +86,8 @@ def prepare_payload(text: str, paths: list[str] | None = None, extra_deny: tuple
 
 
 def guard_paths(paths: list[str]) -> None:
-    """Refuse to include private files in a prompt sent to a hosted model."""
-    prepare_payload("", paths)
+    """Refuse to include private files in a prompt sent to a hosted model: the built-in deny-list
+    plus the user's own `egress.never_send_globs`."""
+    from gitscribe.core import egress_gateway
+
+    prepare_payload("", paths, egress_gateway.never_send_globs())

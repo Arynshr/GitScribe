@@ -12,7 +12,7 @@ import yaml
 from dotenv import find_dotenv, load_dotenv
 from pydantic import ValidationError
 
-from gitscribe import console, ui
+from gitscribe import console, init_profiles, ui
 from gitscribe.config_locator import find_config_path
 from gitscribe.exit_codes import ExitCode
 from gitscribe.core import commit_message as cm, hooks as hook_utils, memory, proc
@@ -169,26 +169,28 @@ def require_api_key() -> None:
         console.error("API_KEY not set. Run `gitscribe init` or `export API_KEY=<your-key>`.")
         raise typer.Exit(1)
 
-@app.command()
-def init(
-    force: bool = typer.Option(False, "--force", help="Replace existing hooks (the old one is kept as <name>.bak)"),
-):
-    """Install the pre-push, pre-merge-commit, post-merge, and commit-msg git hooks into .git/hooks/."""
-    if not repo_hooks_dir.exists():
-        console.error(".git/hooks not found - run this from a git repo root")
-        raise typer.Exit(1)
-
-    # Each hook is installed independently: an existing "pre-push" (e.g.
-    # from a prior `gitscribe verify --install-hook` run) must not prevent
-    # "pre-merge-commit"/"post-merge"/"commit-msg" from being installed too.
-    # Previously a single pre-existing hook aborted the whole command,
-    # silently skipping every other hook.
+def _install_hooks(force: bool) -> int:
+    """Install each hook independently: an existing "pre-push" (e.g. from a prior
+    `gitscribe verify --install-hook`) must not prevent the others from being installed.
+    Returns how many were installed."""
     hook_names = ["pre-push", "pre-merge-commit", "post-merge", "commit-msg"]
     installed = 0
     for hook_name in hook_names:
         dest = repo_hooks_dir / hook_name  # git requires the extensionless name here
         if dest.exists() and not force:
-            console.warn(f"{dest} already exists - not overwriting. Re-run with --force to replace it.")
+            if "gitscribe" in dest.read_text(encoding="utf-8", errors="ignore").lower():
+                console.info(f"{hook_name}: already a GitScribe hook - left as is")
+                continue
+            # someone else's hook: keep it byte-for-byte and chain GitScribe in front of it
+            from gitscribe.validation.hook import chain_foreign_hook
+
+            try:
+                status = chain_foreign_hook(hook_name, ".")
+            except RuntimeError as exc:
+                console.warn(f"{exc} Re-run with --force to replace it (the old hook is kept as .bak).")
+                continue
+            console.success(f"{hook_name}: {status}")
+            installed += 1
             continue
         src = Path(__file__).parent / "hooks" / f"{hook_name}.sh"
         if not src.exists():
@@ -205,8 +207,104 @@ def init(
         console.success(f"installed {installed} git hook(s) into {repo_hooks_dir}")
     else:
         console.info("all git hooks already present - nothing to install")
-    _ensure_merge_preview_alias()
-    _ensure_api_key()
+    return installed
+
+
+def _init_build_index() -> bool:
+    """Best-effort first index for `init`: a failure here never fails init."""
+    try:
+        config = load_config()
+        with ui.open_run("index", "auto", subtitle="first index") as run:
+            result = index_store.reindex(".", config, emitter=run.emitter)
+    except typer.Exit:
+        console.warn("could not read the config - build the index later with `gitscribe index`")
+        return False
+    except Exception as exc:  # degrade, don't fail
+        console.warn(f"first index failed ({type(exc).__name__}: {exc}) - run `gitscribe index` later")
+        return False
+    stats = index_store.resolution_stats()
+    console.success(
+        f"indexed {result.files_changed + result.files_skipped} file(s): {stats['call_edges']} call edges, "
+        f"{(stats['resolution_rate'] or 0):.0%} resolved, {stats['file_dependencies']} file imports"
+    )
+    return True
+
+
+@app.command()
+def init(
+    force: bool = typer.Option(False, "--force", help="Replace existing hooks (the old one is kept as <n>.bak)"),
+    profile: str = typer.Option(
+        init_profiles.DEFAULT_PROFILE, "--profile",
+        help="minimal (index only: no hooks, key or network) | standard (hooks + alias + LLM key) | full (adds first index and the embeddings check)",
+    ),
+    features: str | None = typer.Option(
+        None, "--features", help=f"Comma-separated, overrides --profile: {', '.join(init_profiles.FEATURES)}"
+    ),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Show what would be set up and change nothing"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Never prompt (the API key prompt is skipped)"),
+):
+    """Set GitScribe up in this repo. Choose what you need: `--profile minimal|standard|full`
+    or `--features hooks,index,...`. Nothing is installed or downloaded; `gitscribe doctor` shows status."""
+    try:
+        selected = init_profiles.resolve_features(profile, features)
+    except init_profiles.InitSelectionError as e:
+        console.error(str(e))
+        raise typer.Exit(2) from e
+
+    if dry_run:
+        for line in init_profiles.plan_lines(selected):
+            console.info(line)
+        return
+
+    if init_profiles.needs_git_repo(selected) and not repo_hooks_dir.exists():
+        console.error(".git/hooks not found - run this from a git repo root")
+        raise typer.Exit(1)
+
+    if "hooks" in selected:
+        _install_hooks(force)
+    if "alias" in selected:
+        _ensure_merge_preview_alias()
+    if "llm" in selected:
+        if yes:
+            console.info("skipping the API key prompt (--yes); set it with `export API_KEY=<your-key>`")
+        else:
+            _ensure_api_key()
+    indexed = _init_build_index() if "index" in selected else False
+    if "embeddings" in selected:
+        if init_profiles.embeddings_available():
+            console.success("local embeddings extra is installed")
+        else:
+            console.info(
+                "embeddings: extra not installed - search stays lexical. To enable semantic search: "
+                + init_profiles.EMBEDDINGS_EXTRA_CMD
+            )
+
+    console.info("\nNext:")
+    if "index" not in selected or not indexed:
+        console.info("  gitscribe index                  build the code graph")
+    console.info('  gitscribe query "how does X work"  search the codebase')
+    console.info("  gitscribe graph <symbol>           who calls it / what it calls")
+    console.info("  gitscribe doctor                   what is set up, what is optional")
+
+
+@app.command()
+def doctor(
+    json_output: bool = typer.Option(False, "--json", help="Machine-readable output"),
+):
+    """Show what is set up and what is optional or missing. Read-only; never prints keys."""
+    from gitscribe import doctor as doctor_mod
+
+    load_dotenv(ENV_PATH)
+    checks = doctor_mod.run_checks(".", api_key_present=not is_placeholder_key(os.environ.get("API_KEY")))
+    if json_output:
+        typer.echo(json.dumps([c.as_dict() for c in checks], indent=2))
+        return
+    marks = {"ok": ("✓", "info"), "warn": ("!", "warning"), "off": ("·", "info")}
+    for c in checks:
+        mark, severity = marks.get(c.status, ("?", "info"))
+        console.line(f"  {mark} {c.name:<18} {c.detail}", severity)
+        if c.hint:
+            console.line(f"      → {c.hint}", "info")
 
 
 def _ensure_merge_preview_alias() -> None:
@@ -505,7 +603,7 @@ def _note_index_coverage() -> None:
     index. Never fails the command."""
     try:
         cov = index_store.coverage()
-    except Exception:  # noqa: BLE001 - advisory only
+    except Exception:
         return
     if cov.is_partial:
         console.warn("index is PARTIAL (" + "; ".join(cov.partial_reasons) + ") - results may miss code outside it.")
@@ -540,6 +638,7 @@ def index(
     edge_count = conn.execute("SELECT COUNT(*) FROM edges").fetchone()[0]
     resolved_count = conn.execute("SELECT COUNT(*) FROM edges WHERE resolved = 1").fetchone()[0]
     conn.close()
+    quality = index_store.resolution_stats()
 
     stats = {
         "symbols": symbol_count,
@@ -551,6 +650,10 @@ def index(
         "partial": result.partial,
         "partial_reasons": result.partial_reasons,
         "files_deferred": result.files_deferred,
+        # additive (v3): call-graph quality and file-level imports
+        "call_resolution_rate": quality["resolution_rate"],
+        "call_edges_by_confidence": quality["by_confidence"],
+        "file_dependencies": quality["file_dependencies"],
     }
 
     run.result(**stats)
@@ -563,10 +666,27 @@ def index(
             f"indexed {symbol_count} symbols, {edge_count} edges ({resolved_count} resolved) "
             f"— {result.files_changed} file(s) reprocessed, {result.files_skipped} skipped"
         )
+        by = quality["by_confidence"]
+        console.info(
+            f"  calls: {by.get('exact', 0)} exact, {by.get('import', 0)} via imports, "
+            f"{by.get('heuristic', 0)} guessed (~), {by.get('unresolved', 0)} unresolved "
+            f"(external, builtin or ambiguous) · {quality['file_dependencies']} file imports"
+        )
+        console.info("  next: gitscribe query \"...\" · gitscribe graph <symbol> · gitscribe graph --cycles")
     if result.partial and not json_output:
         console.warn(
             "index is PARTIAL: " + "; ".join(result.partial_reasons)
             + ". Raise the limit(s) in `index:` and run `gitscribe index --force` to complete it."
+        )
+    if config["diagnostics"]["enabled"]:
+        from gitscribe.core import diagnostics
+
+        diagnostics.record(
+            "index",
+            "success",
+            result.duration_s,
+            {"files": result.files_changed + result.files_skipped, "symbols": symbol_count},
+            config=config["diagnostics"],
         )
 
 
@@ -760,24 +880,43 @@ def lint(
         raise typer.Exit(code=1)
 
 
+def _parse_symbol_spec(spec: str) -> tuple[str | None, str | None, str]:
+    """`name` | `Class.name` | `path/to/file.py:name` -> (file_hint, class_hint, name)."""
+    file_hint = None
+    if ":" in spec:
+        file_hint, _, spec = spec.rpartition(":")
+    class_hint = None
+    if "." in spec:
+        class_hint, _, spec = spec.rpartition(".")
+    return file_hint or None, class_hint or None, spec
+
+
 def _find_symbol(conn, symbol: str) -> tuple[int, str]:
     """Resolves a user-typed name to a single (symbol_id, matched_name).
-    Exact match wins if unambiguous; otherwise falls back to a substring
-    search. Exits via typer.Exit on no-match or ambiguous-match.
-    """
-    exact = conn.execute("SELECT id, name, file FROM symbols WHERE name = ?", (symbol,)).fetchall()
+    Accepts `name`, `Class.method` and `path/to/file.py:name`. An exact match wins if
+    unambiguous; otherwise falls back to a substring search. Exits via typer.Exit on no-match
+    or ambiguous-match, listing the candidates with the exact spelling that selects each one."""
+    file_hint, class_hint, name = _parse_symbol_spec(symbol)
+    sql = "SELECT id, name, kind, file, lineno, parent FROM symbols WHERE name = ? AND kind != 'import'"
+    args: list = [name]
+    if class_hint:
+        sql += " AND parent = ?"
+        args.append(class_hint)
+    exact = conn.execute(sql, args).fetchall()
+    if file_hint:
+        exact = [r for r in exact if r["file"].replace("\\", "/").endswith(file_hint.replace("\\", "/"))]
     if len(exact) == 1:
         return exact[0]["id"], exact[0]["name"]
     if len(exact) > 1:
-        console.error(f"ambiguous symbol '{symbol}' — found in multiple files:")
+        console.error(f"ambiguous symbol '{symbol}' - found {len(exact)} times:")
         for r in exact:
-            console.line(f"  {r['file']}")
-        console.info("Re-run with a more specific name; disambiguation by file not yet supported.")
+            qual = f"{r['parent']}.{r['name']}" if r["parent"] else r["name"]
+            console.line(f"  {r['file']}:{r['lineno']}  {r['kind']} {qual}   → gitscribe graph {r['file']}:{qual}")
         raise typer.Exit(code=1)
 
     fuzzy = conn.execute(
-        "SELECT id, name, file FROM symbols WHERE name LIKE ? ORDER BY LENGTH(name) ASC LIMIT 10",
-        (f"%{symbol}%",),
+        "SELECT id, name, file FROM symbols WHERE name LIKE ? AND kind != 'import' ORDER BY LENGTH(name) ASC LIMIT 10",
+        (f"%{name}%",),
     ).fetchall()
     if not fuzzy:
         console.error(f"no symbol matching '{symbol}' found. Run `gitscribe index` first?")
@@ -793,28 +932,103 @@ def _find_symbol(conn, symbol: str) -> tuple[int, str]:
     return fuzzy[0]["id"], fuzzy[0]["name"]
 
 
+def _print_lines(lines) -> None:
+    for text, severity in lines:
+        console.line(text, severity)
+
+
 @app.command()
 def graph(
-    symbol: str = typer.Argument(..., help="Symbol name to inspect (exact or partial)"),
+    symbol: str | None = typer.Argument(None, help="Symbol: name, Class.method or path/to/file.py:name"),
     depth: int = typer.Option(2, help="Traversal depth"),
     json_output: bool = typer.Option(False, "--json"),
+    direction: str = typer.Option("both", "--direction", help="callers | callees | both"),
+    min_confidence: str = typer.Option(
+        "heuristic", "--min-confidence", help="exact | import | heuristic: hide edges resolved less reliably"
+    ),
+    tree: bool | None = typer.Option(
+        None, "--tree/--flat", help="Tree (default on a terminal) or the flat list (default for --json)"
+    ),
+    file: str | None = typer.Option(None, "--file", help="File-level import graph for this file"),
+    cycles: bool = typer.Option(False, "--cycles", help="List import cycles between files"),
 ):
-    """Blast radius / dependency view for a named symbol."""
+    """Call hierarchy and dependency views: who calls a symbol, what it calls, which files import
+    a file, and import cycles."""
+    from gitscribe import graph_view
+
+    if direction not in ("both", "callers", "callees"):
+        console.error("--direction must be callers, callees or both")
+        raise typer.Exit(2)
+    if min_confidence not in ("exact", "import", "heuristic"):
+        console.error("--min-confidence must be exact, import or heuristic")
+        raise typer.Exit(2)
+
+    if cycles:
+        found = index_store.import_cycles()
+        _note_index_coverage()
+        if json_output:
+            typer.echo(json.dumps(found, indent=2))
+        else:
+            _print_lines(graph_view.render_cycles(found))
+        return
+
+    if file:
+        matched = index_store.match_indexed_file(file)
+        if matched is None:
+            console.error(f"'{file}' is not in the index. Run `gitscribe index` first?")
+            raise typer.Exit(1)
+        imports = index_store.file_dependencies(matched, depth=depth)
+        imported_by = index_store.file_dependents(matched, depth=depth)
+        _note_index_coverage()
+        if json_output:
+            typer.echo(json.dumps({
+                "file": matched,
+                "imports": [d.model_dump() for d in imports],
+                "imported_by": [d.model_dump() for d in imported_by],
+            }, indent=2))
+        else:
+            _print_lines(graph_view.render_files(matched, imports, imported_by))
+        return
+
+    if not symbol:
+        console.error("give a symbol (name, Class.method, path.py:name), or use --file / --cycles")
+        raise typer.Exit(2)
+
     conn = index_store._get_connection()
     try:
         symbol_id, matched_name = _find_symbol(conn, symbol)
     finally:
         conn.close()
-    results = index_store.blast_radius(symbol_id, max_depth=depth)
-    _note_index_coverage()
 
+    use_tree = tree if tree is not None else not json_output
+    want = {"callers": ("caller",), "callees": ("callee",), "both": ("caller", "callee")}[direction]
+
+    if use_tree:
+        trees = {
+            d: index_store.call_tree(symbol_id, d, max_depth=depth, min_confidence=min_confidence)
+            for d in want
+        }
+        _note_index_coverage()
+        if json_output:
+            typer.echo(json.dumps({d: t.model_dump() for d, t in trees.items()}, indent=2))
+            return
+        for i, d in enumerate(want):
+            if i:
+                console.info("")
+            _print_lines(graph_view.render_tree(trees[d]))
+        return
+
+    results = [r for r in index_store.blast_radius(symbol_id, max_depth=depth) if r.direction in want]
+    _note_index_coverage()
     if json_output:
         typer.echo(json.dumps([r.model_dump() for r in results], indent=2))
         return
 
     console.info(f"Blast radius for '{matched_name}' (depth {depth}):")
-    for direction, heading in (("caller", "Callers (who depends on it)"), ("callee", "Callees (what it depends on)")):
-        group = [r for r in results if r.direction == direction]
+    for d, heading in (("caller", "Callers (who depends on it)"), ("callee", "Callees (what it depends on)")):
+        if d not in want:
+            continue
+        group = [r for r in results if r.direction == d]
         console.info(f"\n{heading}:")
         if not group:
             console.info("  (none)")
@@ -822,6 +1036,7 @@ def graph(
         for r in group:
             indent = "  " * r.depth
             console.info(f"{indent}└─ {r.name}  ({r.file}:{r.lineno})  [depth {r.depth}]")
+
 
 def _prepare_message(paths, include_untracked, message, stream, title, to_stderr=False):
     """Shared by `commit-message` and `commit`: collect -> (generate).
@@ -957,7 +1172,7 @@ def pre_push_cmd():
     hard_block = cfg.get("hooks", {}).get("pre_push", {}).get("block_on_risk", False)
     try:
         result = hook_utils.get_cached_risk(cfg, base="origin/main", head="HEAD")
-    except Exception as e:  # noqa: BLE001 - a hook must never block git because of its own failure
+    except Exception as e:
         console.warn(f"pre-push risk check skipped ({e})")
         result = None
     threshold = cfg["risk_classifier"]["trivial_threshold"] * 3
@@ -980,7 +1195,7 @@ def merge_check_cmd():
     hard_block = cfg.get("hooks", {}).get("merge_check", {}).get("block_on_risk", False)
     try:
         result = hook_utils.get_cached_risk(cfg, base="HEAD", head="MERGE_HEAD")
-    except Exception as e:  # noqa: BLE001 - fail open, same reasoning as pre-push
+    except Exception as e:
         console.warn(f"merge-check skipped ({e})")
         return
     threshold = cfg["risk_classifier"]["trivial_threshold"] * 4
@@ -1118,6 +1333,220 @@ def merge_preview_cmd(
 from gitscribe.config_cmd import config_app  # noqa: E402 - registered last; light import
 
 app.add_typer(config_app, name="config")
+
+tools_app = typer.Typer(help="Scanner binaries: where they come from, pinned versions, SHA-256 verification.")
+
+
+def _tool_error(exc: Exception) -> typer.Exit:
+    console.error(str(exc))
+    return typer.Exit(1)
+
+
+@tools_app.command("list")
+def tools_list(json_output: bool = typer.Option(False, "--json", help="Machine-readable output")):
+    """Show each scanner: managed, system or missing; version; pin status."""
+    from gitscribe.core import tools
+
+    rows = tools.status_all(check_version=True)
+    if json_output:
+        typer.echo(json.dumps({"mode": tools.mode(), "tools": [r.as_dict() for r in rows]}, indent=2))
+        return
+    console.info(f"mode: {tools.mode()}  (user-level `tools.mode` or GITSCRIBE_TOOLS_MODE)")
+    for r in rows:
+        where = {"managed": "managed", "system": "system (PATH)", "tampered": "managed (FAILED VERIFICATION)"}.get(r.source, "not available")
+        ver = f" {r.version}" if r.version else ""
+        pin = f"  pinned {r.pinned_version}" if r.pinned_version else "  unpinned"
+        console.line(f"  {r.name:<12} {where}{ver}{pin}", "info" if r.usable else "warning")
+        if r.reason:
+            console.line(f"      → {r.reason}", "warning")
+        elif not r.usable:
+            console.line(f"      → {tools.KNOWN_TOOLS[r.name]['hint']}", "info")
+
+
+@tools_app.command("pin")
+def tools_pin(
+    name: str = typer.Argument(..., help="osv-scanner | betterleaks"),
+    version: str = typer.Option(..., "--version", help="Version being pinned"),
+    url: str = typer.Option(..., "--url", help="https URL of the publisher's release artifact"),
+    sha256: str = typer.Option(..., "--sha256", help="SHA-256 from the publisher's release page"),
+    platform_name: str | None = typer.Option(None, "--platform", help="e.g. linux-x86_64 (default: this machine)"),
+    archive: str = typer.Option("none", "--archive", help="none | tar.gz | zip"),
+    member: str | None = typer.Option(None, "--member", help="Path of the binary inside the archive"),
+    min_version: str | None = typer.Option(None, "--min-version", help="Refuse PATH binaries older than this"),
+):
+    """Record a pinned artifact in your user-level lock. Nothing is downloaded."""
+    from gitscribe.core import tools
+
+    try:
+        path = tools.pin(name, version=version, url=url, sha256=sha256, platform_name=platform_name,
+                         archive=archive, member=member, min_version=min_version)
+    except tools.ToolError as exc:
+        raise _tool_error(exc) from exc
+    console.success(f"pinned {name} {version} for {platform_name or tools.platform_key()} in {path}")
+    console.info(f"next: gitscribe tools install {name}")
+
+
+@tools_app.command("install")
+def tools_install(
+    name: str = typer.Argument(...),
+    from_file: Path | None = typer.Option(None, "--from-file", help="Offline: a downloaded artifact; must match the pinned SHA-256"),
+    force: bool = typer.Option(False, "--force", help="Reinstall"),
+):
+    """Install the pinned artifact (https, consent, SHA-256 verified) or an offline file."""
+    from gitscribe.core import tools
+
+    try:
+        if from_file:
+            path = tools.install_from_file(name, from_file, force=force)
+        else:
+            path = tools.install(name, cfg=None, force=force)
+    except tools.ToolError as exc:
+        raise _tool_error(exc) from exc
+    console.success(f"{name} installed and verified: {path}")
+
+
+@tools_app.command("verify")
+def tools_verify(name: str | None = typer.Argument(None, help="Default: every tool")):
+    """Re-verify managed binaries against their pinned SHA-256. Exit 1 if any fails."""
+    from gitscribe.core import tools
+
+    bad = 0
+    try:
+        rows = [tools.resolve(name, deep=True)] if name else tools.status_all(check_version=False, deep=True)
+    except tools.ToolError as exc:
+        raise _tool_error(exc) from exc
+    for r in rows:
+        if r.status == "tampered":
+            bad += 1
+            console.error(f"{r.name}: {r.reason}")
+        elif r.source == "managed":
+            console.success(f"{r.name}: managed binary verified")
+        else:
+            console.info(f"{r.name}: no managed binary ({r.source})")
+    if bad:
+        raise typer.Exit(1)
+
+
+@tools_app.command("remove")
+def tools_remove(name: str = typer.Argument(...)):
+    """Delete the managed copies of a tool."""
+    from gitscribe.core import tools
+
+    try:
+        removed = tools.remove(name)
+    except tools.ToolError as exc:
+        raise _tool_error(exc) from exc
+    console.success(f"removed managed {name}") if removed else console.info(f"no managed {name} to remove")
+
+
+app.add_typer(tools_app, name="tools")
+
+
+@app.command()
+def purge(
+    all_repos: bool = typer.Option(False, "--all", help="Every repository's GitScribe data, not just this one's"),
+    include_tools: bool = typer.Option(False, "--include-tools", help="Also remove managed scanner binaries and the tools lock"),
+    include_models: bool = typer.Option(False, "--include-models", help="Also remove downloaded embedding/local-AI models"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="List what would be removed and remove nothing"),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation"),
+    json_output: bool = typer.Option(False, "--json"),
+):
+    """Delete everything GitScribe derived from or recorded about this repository (index, call graph,
+    embeddings, PR memory, logs, scratch worktrees, egress ledger). Never touches the repository."""
+    from gitscribe.core import purge as purge_mod
+
+    pl = purge_mod.plan("all" if all_repos else "repo", include_tools=include_tools, include_models=include_models)
+    size_kb = pl.size() / 1024
+    if json_output and dry_run:
+        typer.echo(json.dumps({"targets": [str(t) for t in pl.targets], "bytes": pl.size(), "notes": pl.notes}, indent=2))
+        return
+    if not pl.targets:
+        console.info("nothing to purge")
+        for note in pl.notes:
+            console.info(note)
+        return
+    for t in pl.targets:
+        console.line(f"  {t}", "info")
+    console.info(f"{len(pl.targets)} item(s), {size_kb:,.0f} KiB")
+    for note in pl.notes:
+        console.info(note)
+    if dry_run:
+        return
+    if not yes:
+        if not sys.stdin.isatty():
+            console.error("refusing to delete in a non-interactive session without --yes")
+            raise typer.Exit(2)
+        if not typer.confirm("Delete these?", default=False):
+            raise typer.Exit(1)
+    try:
+        res = purge_mod.execute(pl, include_models=include_models)
+    except purge_mod.PurgeRefused as exc:
+        console.error(str(exc))
+        raise typer.Exit(1) from exc
+    if json_output:
+        typer.echo(json.dumps({"removed": res.removed, "failed": res.failed, "bytes_freed": res.bytes_freed}, indent=2))
+    else:
+        console.success(f"removed {len(res.removed)} item(s), freed {res.bytes_freed / 1024:,.0f} KiB")
+        for path, why in res.failed:
+            console.error(f"could not remove {path}: {why}")
+    if not res.ok:
+        raise typer.Exit(1)
+
+
+egress_app = typer.Typer(help="What GitScribe sends off this machine, and what is blocked.")
+
+
+@egress_app.command("status")
+def egress_status(json_output: bool = typer.Option(False, "--json")):
+    """Current egress policy: offline switch, downloads, never-send list, ledger."""
+    from gitscribe.core import egress_gateway as gw
+
+    listed = gw.never_send_repo()
+    info = {
+        "offline": gw.is_offline(),
+        "downloads_allowed": gw.downloads_allowed(),
+        "this_repo_never_send": listed,
+        "never_send_globs": list(gw.never_send_globs()),
+        "ledger": str(gw.ledger_path()),
+        "ledger_entries": len(gw.read_ledger(limit=10**9)),
+    }
+    if json_output:
+        typer.echo(json.dumps(info, indent=2))
+        return
+    console.info(f"offline:            {'yes' if info['offline'] else 'no'}  (egress.offline / GITSCRIBE_OFFLINE)")
+    console.info(f"downloads allowed:  {'yes' if info['downloads_allowed'] else 'no (prompt, never in hooks/CI)'}")
+    console.info(f"this repo:          {'NEVER SEND (' + listed + ')' if listed else 'hosted-model calls permitted when an LLM feature is used'}")
+    console.info(f"never-send globs:   {', '.join(info['never_send_globs']) or '(none; built-in deny-list always applies)'}")
+    console.info(f"ledger:             {info['ledger_entries']} entries in {info['ledger']}")
+
+
+@egress_app.command("log")
+def egress_log(
+    limit: int = typer.Option(50, "--limit", "-n", help="Most recent entries"),
+    kind: str | None = typer.Option(None, "--kind", help="llm | download | scanner | ..."),
+    json_output: bool = typer.Option(False, "--json"),
+):
+    """Every recorded outbound call: time, kind, destination, size. Never payload text."""
+    from gitscribe.core import egress_gateway as gw
+
+    rows = [r for r in gw.read_ledger(limit=10**9) if not kind or r.get("kind") == kind][-limit:]
+    totals: dict[str, int] = {}
+    for r in rows:
+        totals[r.get("destination", "?")] = totals.get(r.get("destination", "?"), 0) + int(r.get("bytes", 0))
+    if json_output:
+        typer.echo(json.dumps({"entries": rows, "bytes_by_destination": totals}, indent=2))
+        return
+    if not rows:
+        console.info("no outbound calls recorded for this repository")
+        return
+    for r in rows:
+        extra = f"  {r['detail']}" if r.get("detail") else ""
+        status = "" if r.get("status") == "ok" else f"  [{r.get('status')}]"
+        console.line(f"  {r.get('ts', '?')}  {r.get('kind', '?'):<9} {r.get('destination', '?'):<28} {int(r.get('bytes', 0)):>9} B{status}{extra}", "info")
+    console.info("\nbytes by destination: " + ", ".join(f"{d} {b:,}" for d, b in sorted(totals.items())))
+
+
+app.add_typer(egress_app, name="egress")
 
 if __name__ == "__main__":
     app()

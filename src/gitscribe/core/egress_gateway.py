@@ -66,6 +66,45 @@ def _setting(name: str, cfg: dict | None) -> bool:
         return False
 
 
+def _list_setting(name: str, cfg: dict | None) -> list[str]:
+    """A list-valued `egress.<name>`: from the trusted `cfg`, else the user-level file."""
+    if cfg is not None:
+        raw = (cfg.get("egress") or {}).get(name)
+    else:
+        from gitscribe.core import config_trust
+
+        path = config_trust.user_config_path()
+        if path is None:
+            return []
+        try:
+            raw = (config_trust._read_yaml(path).get("egress") or {}).get(name)
+        except (OSError, ValueError):
+            return []
+    return [str(item) for item in raw] if isinstance(raw, list) else []
+
+
+def never_send_globs(cfg: dict | None = None) -> tuple[str, ...]:
+    """User-level extra deny globs (`egress.never_send_globs`). Never read from repo config."""
+    return tuple(_list_setting("never_send_globs", cfg))
+
+
+def never_send_repo(cfg: dict | None = None, start: str | os.PathLike | None = None) -> str | None:
+    """The `egress.never_send_repos` entry covering the current repository, or None. An entry covers
+    that directory and everything below it, so one line can protect a whole client folder."""
+    entries = _list_setting("never_send_repos", cfg)
+    if not entries:
+        return None
+    root = paths.repo_root(start).resolve()
+    for entry in entries:
+        try:
+            base = Path(entry).expanduser().resolve()
+        except (OSError, RuntimeError):
+            continue
+        if root == base or base in root.parents:
+            return entry
+    return None
+
+
 def is_offline(cfg: dict | None = None) -> bool:
     return _truthy(os.environ.get(OFFLINE_ENV)) or _setting("offline", cfg)
 
@@ -89,9 +128,16 @@ def validate_endpoint(url: str) -> None:
 
 
 def guard_llm_call(cfg: dict | None, base_url: str | None = None) -> None:
-    """Raise EgressDenied if a hosted-model call must not be made."""
+    """Raise EgressDenied if a hosted-model call must not be made. A loopback endpoint stays on the
+    machine, so it is exempt from the never-send repo list (but not from offline mode's other rules)."""
     if is_offline(cfg):
         raise EgressDenied(f"offline mode ({OFFLINE_ENV} / egress.offline): hosted model calls are disabled")
+    listed = never_send_repo(cfg)
+    if listed is not None and not (base_url and is_loopback(urlparse(base_url).hostname)):
+        raise EgressDenied(
+            f"this repository is on the never-send list (egress.never_send_repos: {listed}): "
+            "nothing is sent to a hosted model"
+        )
     if base_url:
         validate_endpoint(base_url)
 
