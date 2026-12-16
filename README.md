@@ -127,7 +127,7 @@ an invalid value fails fast with the exact field.
 A cloned repository is untrusted. Its `config.yaml` can tune behaviour (thresholds, ignore globs, enabled checks) but
 **cannot** set where code is sent or what runs. These keys are honoured only from your **user-level** config
 (`~/.config/gitscribe/config.yaml`, `%APPDATA%\gitscribe\config.yaml` on Windows) or a file named by `GITSCRIBE_CONFIG`:
-`llm.provider`, `llm.base_url`, `embedding.provider`, the `egress:` block, `validation.ai.provider|base_url|api_key_env`,
+`llm.provider`, `llm.base_url`, `embedding.provider`, the `egress:` and `diagnostics:` blocks, `validation.ai.provider|base_url|api_key_env`,
 `validation.deterministic.betterleaks_live_validation`, `hooks.post_merge.auto_tag|push_tag`, and any `semgrep_config`
 that is not a relative path inside the repo. A repo-level value is ignored with a warning naming the key. A copy-paste
 template is in `docs/contracts/user-config.example.yaml`. For a repo you fully trust, `export GITSCRIBE_TRUST_REPO_CONFIG=1`.
@@ -211,6 +211,7 @@ ignore_patterns:                 # extra gitignore-style patterns excluded from 
 | `commit_message` | `types`, `scopes`, `require_scope`, `max_subject_length` | built-in Conventional Commits | Policy for `commit-msg`, `commit` and `commit-message`. |
 | `review.ignore` | `paths`, `rules` | `[]`, `[]` | Leave files out of `review` and drop lint rules from `lint`/`review`. Security (`S*`) findings are never hidden. |
 | `egress` | `offline`, `allow_downloads` | `false`, `false` | User-level only. See "User-level vs repo-level config". |
+| `diagnostics` | `enabled`, `retention_days`, `max_bytes` | `false`, `30`, `3000000` | User-level only. Opt-in local operational records in the per-repo state dir; no network export. |
 | `validation.ai` | `base_url`, `model`, `api_key_env`, `max_context_tokens`, `max_output_tokens` | | Local llama.cpp settings shared by `sandbox` and `review --sandboxed`. |
 | `validation.file_rules` | `[{path, mode}]` | `[]` | Retained for config compatibility; `verify` scans every selected file. |
 | top level | `ignore_patterns` | `[]` | Extra patterns excluded from every diff. |

@@ -233,3 +233,8 @@ Storage/logs/
 repomix.config.json
 
 Roadmap
+# Third-party AI agent skills
+.agents/skills/
+
+# Optional: Ignore the CLI's skill lock file
+skills-lock.json

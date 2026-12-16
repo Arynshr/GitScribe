@@ -12,6 +12,8 @@ embedding:
 egress:
   offline: false              # true = no hosted-model calls, no downloads (also GITSCRIBE_OFFLINE=1)
   allow_downloads: false      # true = model/tool downloads without a prompt (also GITSCRIBE_ALLOW_DOWNLOADS=1)
+tools:
+  mode: auto                 # auto | managed | system (also GITSCRIBE_TOOLS_MODE); see `gitscribe tools list`
 validation:
   ai:
     provider: llamacpp

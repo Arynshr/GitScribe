@@ -1,0 +1,33 @@
+# Second-human-reviewer rule (security.md sections 13 and 17, instructions.md section 9).
+# Code owner from the origin GitHub repository; branch protection must require code-owner review.
+
+# egress, redaction, key handling, state purge
+/src/gitscribe/core/egress.py            @Arynshr
+/src/gitscribe/core/egress_gateway.py    @Arynshr
+/src/gitscribe/core/purge.py             @Arynshr
+/src/gitscribe/core/llm_client.py        @Arynshr
+
+# subprocess, git handling, tool manager, config trust
+/src/gitscribe/core/proc.py              @Arynshr
+/src/gitscribe/core/diff_parser.py       @Arynshr
+/src/gitscribe/core/tools.py             @Arynshr
+/src/gitscribe/core/config_trust.py      @Arynshr
+/src/gitscribe/core/merge_preview/       @Arynshr
+
+# hooks, scanners, policy, sandbox, IPC
+/src/gitscribe/hooks/                    @Arynshr
+/src/gitscribe/validation/hook.py        @Arynshr
+/src/gitscribe/validation/policy.py      @Arynshr
+/src/gitscribe/validation/sandbox.py     @Arynshr
+/src/gitscribe/validation/analysis/      @Arynshr
+/go/                                     @Arynshr
+
+# gates, goldens, baselines, security rules, CI and release config
+/tests/harness/golden/                   @Arynshr
+/docs/p1/harness_report.json             @Arynshr
+/docs/security.md                        @Arynshr
+/docs/instructions.md                    @Arynshr
+/.github/                                @Arynshr
+/AGENTS.md                               @Arynshr
+/pyproject.toml                          @Arynshr
+/uv.lock                                 @Arynshr
