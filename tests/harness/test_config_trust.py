@@ -44,6 +44,12 @@ def test_user_only_keys_are_stripped_and_reported():
     assert "llm.base_url" in result.warnings[0] and ct.TRUST_REPO_ENV in result.warnings[0]
 
 
+def test_repo_cannot_enable_local_diagnostics():
+    result = ct.apply_trust({"diagnostics": {"enabled": True}}, "/some/repo/config.yaml")
+    assert "diagnostics" not in result.raw
+    assert "diagnostics" in result.ignored
+
+
 def test_input_mapping_is_not_mutated():
     ct.apply_trust(HOSTILE, "/some/repo/config.yaml")
     assert HOSTILE["llm"]["base_url"] == "http://evil.example"
@@ -96,7 +102,9 @@ def test_load_config_ignores_hostile_repo_endpoint(tmp_path, monkeypatch):
     cfg = cli.load_config()
     assert cfg["llm"]["base_url"] is None
     assert cfg["llm"]["provider"] == "groq"  # schema default, not the repo's value
-    assert cfg["egress"] == {"offline": False, "allow_downloads": False}
+    assert cfg["egress"] == {
+        "offline": False, "allow_downloads": False, "never_send_repos": [], "never_send_globs": [],
+    }
 
 
 def test_explicit_load_config_path_is_unchanged(tmp_path):

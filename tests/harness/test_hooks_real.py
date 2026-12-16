@@ -53,7 +53,7 @@ def test_foreign_hook_is_never_overwritten(make_fixture):
     original = "#!/bin/sh\n# custom\necho custom\n"
     hook.write_text(original)
     with pytest.raises(RuntimeError):
-        install_pre_push_hook(str(fx.path))
+        install_pre_push_hook(str(fx.path), chain=False)  # chaining is the default; refusal is opt-in
     assert hook.read_text() == original
 
 
@@ -69,8 +69,6 @@ def test_uninstall_keeps_other_hook_content(make_fixture):
     assert "echo custom" in after and PRE_PUSH_VERIFY_CALL not in after
 
 
-@pytest.mark.known_defect
-@pytest.mark.xfail(strict=False, reason="H13: installer refuses instead of chaining into an existing foreign hook (security R5)")
 def test_foreign_hook_is_chained(make_fixture):
     fx = make_fixture("basic")
     hook = fx.path / ".git" / "hooks" / "pre-push"

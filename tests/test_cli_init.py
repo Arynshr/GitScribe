@@ -70,3 +70,16 @@ def test_init_does_not_overwrite_a_preexisting_different_merge_preview_alias(tmp
         ["git", "config", "--get", "alias.merge-preview"], capture_output=True, text=True
     )
     assert alias.stdout.strip() == "!echo custom"
+
+
+def test_init_chains_into_an_existing_foreign_hook_and_keeps_its_content(tmp_path, monkeypatch):
+    # H13: a hook GitScribe did not create is chained into, not skipped and not overwritten
+    hooks = tmp_path / ".git" / "hooks"
+    hooks.mkdir(parents=True)
+    foreign = hooks / "pre-push"
+    foreign.write_text("#!/bin/sh\necho team-check\n")
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(app, ["init", "--features", "hooks", "--yes"])
+    assert result.exit_code == 0
+    text = foreign.read_text()
+    assert "echo team-check" in text and "gitscribe verify --pre-push" in text

@@ -11,6 +11,7 @@ import pytest
 from gitscribe.validation.analysis.models import AnalysisScope, ProcessResult, ScannerCommand
 from gitscribe.validation.analysis.runner import ScannerExecutionError, run_scanner_command
 from gitscribe.validation.analysis.scanners.ruff_scanner import RuffScanner
+from gitscribe.validation.analysis.scanners.semgrep_scanner import SemgrepScanner
 
 pytestmark = pytest.mark.fault_injection
 win_runner = pytest.mark.xfail(
@@ -29,6 +30,20 @@ def _result(**kw):
 
 
 SCOPE = AnalysisScope(files=["x.py"])
+
+
+def test_local_semgrep_command_disables_network_version_check(tmp_path):
+    target = tmp_path / "x.py"
+    target.write_text("x = 1\n")
+    rules = tmp_path / "rules.yaml"
+    rules.write_text("rules: []\n")
+    command = SemgrepScanner().build_command(
+        AnalysisScope(files=[str(target)]), {"semgrep_config": str(rules)}
+    )
+    assert command is not None
+    assert not command.network_required
+    assert "--disable-version-check" in command.args
+    assert command.env["SEMGREP_ENABLE_VERSION_CHECK"] == "0"
 
 
 @win_runner

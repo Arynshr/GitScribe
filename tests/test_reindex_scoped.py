@@ -78,7 +78,9 @@ def test_phases_are_emitted_in_order_with_per_file_progress(repo) -> None:
     _reindex(repo, emitter=seen.append)
 
     started = [e.data["name"] for e in seen if e.type == "phase.started"]
-    assert started == ["discover", "hash", "parse", "link", "embed", "finalize"]
+    # v3: embeddings are computed before the write transaction opens (no write lock held during
+    # slow model work), so `embed` now precedes `link`. See ADR 0010.
+    assert started == ["discover", "hash", "parse", "embed", "link", "finalize"]
     progress = [e for e in seen if e.type == "phase.progress"]
     assert [e.data["current"] for e in progress] == [1, 2] and all(e.data["total"] == 2 for e in progress)
 

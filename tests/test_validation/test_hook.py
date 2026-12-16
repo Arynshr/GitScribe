@@ -40,10 +40,14 @@ def test_unrelated_hook_is_never_overwritten(
         encoding="utf-8",
     )
 
+    # H13: chaining is the default now; the refusal is opt-in (chain=False)
     with pytest.raises(RuntimeError):
-        install_pre_push_hook(str(tmp_path))
+        install_pre_push_hook(str(tmp_path), chain=False)
+    assert hook.read_text(encoding="utf-8") == "#!/bin/sh\necho unrelated\n"
 
-    assert "unrelated" in hook.read_text(encoding="utf-8")
+    install_pre_push_hook(str(tmp_path))
+    text = hook.read_text(encoding="utf-8")
+    assert "echo unrelated" in text and "gitscribe verify --pre-push" in text
 
 
 def test_existing_gitscribe_hook_is_upgraded(

@@ -174,20 +174,22 @@ def test_post_merge_survives_a_missing_reflog(hook_env, monkeypatch) -> None:
 
 @pytest.fixture
 def init_env(monkeypatch, tmp_path):
-    hooks = tmp_path / "hooks"
-    hooks.mkdir()
-    monkeypatch.setattr(cli, "repo_hooks_dir", hooks)
+    hooks = tmp_path / ".git" / "hooks"
+    hooks.mkdir(parents=True)
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(cli, "_ensure_merge_preview_alias", lambda: None)
     monkeypatch.setattr(cli, "_ensure_api_key", lambda: None)
     return hooks
 
 
-def test_init_does_not_overwrite_existing_hooks_by_default(init_env) -> None:
+def test_init_chains_existing_hooks_by_default(init_env) -> None:
     (init_env / "pre-push").write_text("#!/bin/sh\n# mine\n")
 
     result = runner.invoke(cli.app, ["init"])
 
-    assert "--force" in result.output and (init_env / "pre-push").read_text().endswith("# mine\n")
+    text = (init_env / "pre-push").read_text()
+    assert result.exit_code == 0
+    assert "gitscribe chained hook" in text and text.endswith("# mine\n")
 
 
 def test_init_force_replaces_and_keeps_a_backup(init_env) -> None:

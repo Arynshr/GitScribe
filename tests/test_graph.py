@@ -10,6 +10,7 @@ CFG = {
     "retrieval": {"min_prs": 3, "max_prs": 3},
     "risk_classifier": {"enabled": True, "trivial_threshold": 0.15},
     "failure_handling": {"max_retries": 1, "retry_backoff_seconds": 0},
+    "validation": {"enabled": False},
     "ignore_patterns": [],
 }
 

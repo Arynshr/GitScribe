@@ -160,7 +160,7 @@ def test_path_scoped_run_keeps_earlier_partial_reasons(repo):
 def test_schema_version_bumped_and_older_index_upgrades(repo):
     import sqlite3
 
-    assert ix.INDEX_SCHEMA_VERSION == 2
+    assert ix.INDEX_SCHEMA_VERSION == 3
     ix.reindex(".", {})
     conn = sqlite3.connect(ix.INDEX_DB_PATH)
     conn.execute("DROP TABLE index_meta")
