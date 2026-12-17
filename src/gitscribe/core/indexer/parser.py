@@ -218,9 +218,7 @@ class SymbolVisitor(ast.NodeVisitor):
         for child in ast.walk(node):
             if isinstance(child, ast.Name) and isinstance(child.ctx, (ast.Store, ast.Del)):
                 names.add(child.id)
-            elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and child is not node:
-                names.add(child.name)
-            elif isinstance(child, ast.ExceptHandler) and child.name:
+            elif (isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and child is not node) or (isinstance(child, ast.ExceptHandler) and child.name):
                 names.add(child.name)
         # imports are deliberately NOT local: a function-level (lazy) import still binds a module or
         # a repo symbol, and it is resolved through the file's import bindings

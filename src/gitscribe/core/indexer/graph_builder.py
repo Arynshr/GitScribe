@@ -35,10 +35,7 @@ CONFIDENCE_RANK = {"exact": 0, "import": 1, "heuristic": 2}
 # Method names so common on builtins/stdlib objects that a unique repo-wide method with the same
 # name is far more likely a coincidence than a call target.
 COMMON_METHODS = frozenset(
-    """add append clear close copy count decode discard encode endswith extend find format get
-    index insert items join keys lower lstrip open pop popitem read readline readlines remove
-    replace reverse rstrip seek setdefault sort split startswith strip title update upper values
-    write writelines""".split()
+    ["add", "append", "clear", "close", "copy", "count", "decode", "discard", "encode", "endswith", "extend", "find", "format", "get", "index", "insert", "items", "join", "keys", "lower", "lstrip", "open", "pop", "popitem", "read", "readline", "readlines", "remove", "replace", "reverse", "rstrip", "seek", "setdefault", "sort", "split", "startswith", "strip", "title", "update", "upper", "values", "write", "writelines"]
 )
 
 _MAX_REEXPORT_HOPS = 3

@@ -18,6 +18,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from gitscribe.core import paths
 from gitscribe.core.indexer import merkle, modules as module_index, scope as index_scope
 from gitscribe.core.indexer.embedder import (
     MODEL_NAME,
@@ -27,7 +28,6 @@ from gitscribe.core.indexer.embedder import (
     embed_symbols,
     vector_to_blob,
 )
-from gitscribe.core import paths
 from gitscribe.core.indexer.graph_builder import CONFIDENCE_RANK, SymbolResolver, build_edges
 from gitscribe.core.indexer.merkle import IndexRunResult
 from gitscribe.core.indexer.parser import discover_python_files, parse_file

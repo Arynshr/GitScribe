@@ -9,11 +9,10 @@ from pathlib import Path
 import typer
 from rich.console import Console
 
-from gitscribe.core import proc
-from gitscribe.exit_codes import ExitCode
-
 from gitscribe.cli import app
 from gitscribe.config_locator import find_config_path
+from gitscribe.core import proc
+from gitscribe.exit_codes import ExitCode
 
 # Import for its module-level `app.add_typer(sandbox_app, name="sandbox")`
 # side effect. The installed console script is
@@ -25,7 +24,10 @@ from gitscribe.config_locator import find_config_path
 # code is. `sandbox` previously wasn't reachable from any import path the
 # real CLI actually takes, which is why `gitscribe sandbox` didn't exist
 # despite validation/sandbox.py being correct in isolation.
-from gitscribe.validation import sandbox as _sandbox  # noqa: F401
+from gitscribe.validation import (
+    report,
+    sandbox as _sandbox,  # noqa: F401
+)
 from gitscribe.validation.analysis.registry import build_default_registry
 from gitscribe.validation.checkpoint import load_reusable, save_latest
 from gitscribe.validation.config import (
@@ -48,7 +50,6 @@ from gitscribe.validation.orchestrator import (
 from gitscribe.validation.resolver import (
     resolve_change,
 )
-from gitscribe.validation import report
 from gitscribe.validation.sarif import to_sarif
 
 

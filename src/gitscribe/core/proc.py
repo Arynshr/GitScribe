@@ -16,7 +16,7 @@ from __future__ import annotations
 import contextlib
 import os
 import signal
-import subprocess  # noqa: S404 - the one sanctioned wrapper
+import subprocess
 import sys
 import threading
 import time
