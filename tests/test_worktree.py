@@ -4,7 +4,6 @@ from unittest.mock import patch
 import pytest
 
 from gitscribe.core.diff_parser import GitCommandError
-from gitscribe.core.proc import ProcResult
 from gitscribe.core.merge_preview.worktree import (
     WorktreeError,
     attempt_merge,
@@ -12,6 +11,7 @@ from gitscribe.core.merge_preview.worktree import (
     merge_base,
     read_blob,
 )
+from gitscribe.core.proc import ProcResult
 
 
 def _completed(returncode=0, stdout="", stderr=""):

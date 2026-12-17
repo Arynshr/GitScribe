@@ -1,9 +1,9 @@
+import ast
 from types import SimpleNamespace
 
 from gitscribe.core.indexer.graph_builder import SymbolResolver, build_edges
 from gitscribe.core.indexer.modules import ModuleIndex
 from gitscribe.core.indexer.parser import SymbolVisitor
-import ast
 
 
 def sym(name, kind, file, parent=None, bases=()):

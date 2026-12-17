@@ -1,5 +1,5 @@
-from gitscribe.core.indexer.index_store import CallNode, CallTree
 from gitscribe import graph_view
+from gitscribe.core.indexer.index_store import CallNode, CallTree
 
 
 def node(name, depth, **kw):

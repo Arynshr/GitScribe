@@ -46,7 +46,7 @@ def test_timeout_kills_the_whole_tree(tmp_path):
 
 def _alive(pid: int) -> bool:
     if sys.platform == "win32":
-        import subprocess  # noqa: S404 - test-only liveness probe
+        import subprocess
 
         out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True)  # noqa: S603,S607
         return str(pid) in out.stdout

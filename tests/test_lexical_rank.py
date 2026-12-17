@@ -1,4 +1,4 @@
-from gitscribe.core.indexer.index_store import _fuse, _lexical_rank, _tokens, SearchResult
+from gitscribe.core.indexer.index_store import SearchResult, _fuse, _lexical_rank, _tokens
 
 
 def row(name, file="a.py", parent=None, doc=None, lineno=1):

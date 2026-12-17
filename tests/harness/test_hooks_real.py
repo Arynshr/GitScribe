@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import shutil
 import stat
-import subprocess  # noqa: S404
+import subprocess
 import sys
 
 import pytest
@@ -36,7 +36,7 @@ def _push(fx, tmp_path, path_dirs, timeout=30, extra_env=None):
         subprocess.run(["git", "init", "-q", "--bare", str(remote)], check=True, env=fx.repo.env)  # noqa: S603,S607
         fx.repo.git("remote", "add", "up", remote.as_uri())
     env = {**fx.repo.env, "PATH": os.pathsep.join(path_dirs), **(extra_env or {})}
-    return subprocess.run(  # noqa: S603,S607
+    return subprocess.run(
         ["git", "push", "-q", "up", "feature"], cwd=fx.path, env=env,
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=timeout, check=False,
     )

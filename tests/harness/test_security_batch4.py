@@ -12,8 +12,15 @@ import numpy as np
 import pytest
 import yaml
 
-from gitscribe.core import config_trust as ct
-from gitscribe.core import egress, egress_gateway as gw, paths, proc, purge, tools
+from gitscribe.core import (
+    config_trust as ct,
+    egress,
+    egress_gateway as gw,
+    paths,
+    proc,
+    purge,
+    tools,
+)
 from gitscribe.core.indexer import index_store
 from gitscribe.validation.analysis.models import ScannerCommand
 from gitscribe.validation.analysis.runner import ScannerExecutionError, run_scanner_command
@@ -186,9 +193,8 @@ def test_worktree_helpers_refuse_option_like_refs(ref, monkeypatch):
 
     seen = []
     monkeypatch.setattr(worktree, "_run_git", lambda args, cwd=None: seen.append(args) or "")
-    with pytest.raises(worktree.WorktreeError):
-        with worktree.disposable_worktree(ref):
-            pass
+    with pytest.raises(worktree.WorktreeError), worktree.disposable_worktree(ref):
+        pass
     assert worktree.merge_base(ref, "main") is None
     assert worktree.merge_base("main", ref) is None
     assert worktree.read_blob(ref, "f.py") is None

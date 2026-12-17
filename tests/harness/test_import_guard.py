@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
-import subprocess  # noqa: S404
+import subprocess
 import sys
 from pathlib import Path
 

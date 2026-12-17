@@ -8,8 +8,7 @@ import pytest
 from typer.testing import CliRunner
 
 from gitscribe.cli import app
-from gitscribe.core import egress_gateway as gw
-from gitscribe.core import paths
+from gitscribe.core import egress_gateway as gw, paths
 
 runner = CliRunner()
 

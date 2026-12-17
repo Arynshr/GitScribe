@@ -8,7 +8,7 @@ across machines. Builders never touch anything outside the given root.
 from __future__ import annotations
 
 import os
-import subprocess  # noqa: S404 - test tooling; argv lists only, no shell
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -227,7 +227,7 @@ def build(kind: str, root: Path) -> Fixture:
         repo = _basic(work, env, clock)
         raw = os.path.join(os.fsencode(str(repo.path)), b"caf\xe9.py")
         try:
-            with open(raw, "wb") as fh:  # noqa: PTH123
+            with open(raw, "wb") as fh:
                 fh.write(b"x = 1\n")
         except OSError as e:
             raise FixtureUnavailable(str(e)) from e

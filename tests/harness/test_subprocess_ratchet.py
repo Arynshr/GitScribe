@@ -34,6 +34,6 @@ def test_no_shell_true_anywhere():
 
 
 def test_ratchet_list_has_no_stale_entries():
-    assert LEGACY_DIRECT_CALLERS <= _importers() | LEGACY_DIRECT_CALLERS and not (
+    assert _importers() | LEGACY_DIRECT_CALLERS >= LEGACY_DIRECT_CALLERS and not (
         LEGACY_DIRECT_CALLERS - _importers()
     ), f"migrated modules still listed: {sorted(LEGACY_DIRECT_CALLERS - _importers())}"
