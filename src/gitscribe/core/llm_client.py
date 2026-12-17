@@ -4,7 +4,6 @@ Provider-agnostic chat model factory.
 
 import os
 import re
-
 from urllib.parse import urlparse
 
 from gitscribe.core import egress_gateway

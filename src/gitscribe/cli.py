@@ -14,7 +14,6 @@ from pydantic import ValidationError
 
 from gitscribe import console, init_profiles, ui
 from gitscribe.config_locator import find_config_path
-from gitscribe.exit_codes import ExitCode
 from gitscribe.core import commit_message as cm, hooks as hook_utils, memory, proc
 from gitscribe.core.analysis import linter as linter_mod, review_ignore
 from gitscribe.core.analysis.diff_symbols import split_diff_by_file
@@ -35,10 +34,11 @@ from gitscribe.core.diff_parser import (
 from gitscribe.core.graph import build_graph
 from gitscribe.core.indexer import index_store
 from gitscribe.core.llm_client import MissingAPIKeyError, is_placeholder_key
-from gitscribe.core.progress import phase
 from gitscribe.core.merge_preview import WorktreeError, run_merge_preview
+from gitscribe.core.progress import phase
 from gitscribe.core.state import GitScribeState
 from gitscribe.core.summarizer import summarizer_node
+from gitscribe.exit_codes import ExitCode
 
 load_dotenv(find_dotenv(usecwd=True))
 

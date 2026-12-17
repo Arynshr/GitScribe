@@ -4,10 +4,10 @@ import json
 import re
 from pathlib import Path
 
+from gitscribe.core import proc
 from gitscribe.core.diff_parser import extract_files_changed, get_commit_messages, get_raw_diff
 from gitscribe.core.risk_classifier import risk_classifier_node
 from gitscribe.core.state import GitScribeState
-from gitscribe.core import proc
 from gitscribe.core.summarizer import summarize_diff
 
 CACHE_DIR = Path(".git") / "gitscribe-cache"

@@ -25,7 +25,6 @@ is explicitly enabled, so existing behavior is unchanged by default.
 import functools
 import time
 
-
 from gitscribe.core.diff_parser import diff_parser_node
 from gitscribe.core.failure_router import failure_router_node, route_after_failure
 from gitscribe.core.generator import generator_node

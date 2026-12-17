@@ -14,10 +14,10 @@ import argparse
 import json
 import os
 import platform
-import subprocess  # noqa: S404 - tooling script, argv list, no shell
+import subprocess
 import sys
 import tempfile
-import xml.etree.ElementTree as ET  # noqa: S405 - parsing our own junit file
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent

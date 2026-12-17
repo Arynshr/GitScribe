@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 from gitscribe.core.diff_parser import GitCommandError, _run_git
 from gitscribe.core.egress import guard_paths
-from gitscribe.core.hooks import DEFAULT_COMMIT_TYPES, commit_types, validate_subject
+from gitscribe.core.hooks import commit_types, validate_subject
 from gitscribe.core.llm_client import build_chat_model
 from gitscribe.core.progress import phase
 from gitscribe.core.telemetry import timed_llm_call
